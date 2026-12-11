@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>予算・コスト（{{ summary.month }}）</h1>
+<div class="grid stats">
+  <div class="stat"><div class="label">月間予算</div><div class="value">{{ summary.monthly_limit|yen }}</div><div class="sub">うち固定インフラ {{ summary.infrastructure_reserve|yen }}</div></div>
+  <div class="stat"><div class="label">変動費 実費</div><div class="value">{{ summary.monthly_spent|yen }}</div><div class="sub">予約中 {{ summary.monthly_reserved|yen }}</div></div>
+  <div class="stat"><div class="label">残り（変動費）</div><div class="value">{{ summary.monthly_remaining|yen }}</div><div class="sub">上限 {{ summary.variable_limit|yen }}</div></div>
+  <div class="stat"><div class="label">本日</div><div class="value">{{ summary.daily_spent|yen }}</div><div class="sub">上限 {{ summary.daily_limit|yen }} / 予約 {{ summary.daily_reserved|yen }}</div></div>
+</div>
+{% if not pricing_verified %}<div class="flash err">config/pricing.yaml に確認済みの単価が登録されていないため、有料APIは実行されません（unknown_price: deny）。</div>{% endif %}
+<section class="card"><h2>カテゴリ別（実費 / 上限）</h2>
+  <table class="kv">{% for cat, limit in category_limits.items() %}<tr><th>{{ cat }}</th><td>{{ by_category.get(cat, 0)|yen }} / {{ limit|yen }}</td></tr>{% endfor %}</table>
+</section>
+<section class="card"><h2>キャッシュ効果</h2>
+  <table class="kv">
+    <tr><th>ヒット / ミス</th><td>{{ cache.hits }} / {{ cache.misses }}（ヒット率 {{ (cache.hit_rate * 100)|round(1) }}%）</td></tr>
+    <tr><th>回避したAPI呼び出し</th><td>{{ cache.avoided_api_calls }}回</td></tr>
+    <tr><th>推定節約額</th><td>{{ cache.estimated_saved_jpy|yen }} <span class="muted small">※推定値。実際の請求額ではありません</span></td></tr>
+  </table>
+</section>
+<section class="card"><h2>利用明細</h2>
+  <div class="table-wrap"><table class="small">
+    <tr><th>#</th><th>日付</th><th>企画</th><th>工程</th><th>プロバイダー</th><th>状態</th><th>予約</th><th>実費</th><th></th></tr>
+    {% for e in entries %}<tr><td>{{ e.id }}</td><td>{{ e.day_key }}</td><td>{{ e.project_id or '-' }}</td><td>{{ e.task }}</td><td>{{ e.provider }} {{ e.model }}</td>
+      <td><span class="badge {{ 'danger' if e.status == 'reconciliation_required' else '' }}">{{ e.status }}</span></td>
+      <td>{{ e.reserved_jpy|yen }}</td><td>{{ e.actual_jpy|yen }}</td>
+      <td>{% if e.status == 'reconciliation_required' %}<form method="post" action="/budget/reconcile/{{ e.id }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input name="actual_jpy" inputmode="decimal" placeholder="請求額" size="6" required><button class="btn small">確定</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="9" class="muted">有料APIの利用はまだありません</td></tr>{% endfor %}
+  </table></div>
+  <p class="small muted">ローカルの予算管理は外部サービスの請求額を完全には保証できません。各プロバイダー側の利用上限も設定してください。</p>
+</section>
+{% endblock %}

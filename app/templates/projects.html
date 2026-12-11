@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>制作中の企画</h1>
+<form method="get" class="row">
+  <select name="status"><option value="">すべての状態</option>
+    {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ status_labels[s] }}</option>{% endfor %}</select>
+  <button class="btn small">絞り込み</button>
+</form>
+<ul class="list">
+{% for p in projects %}
+  <li class="card">
+    <a href="/projects/{{ p.id }}"><strong>{{ p.title }}</strong></a>
+    <div class="row wrap small">
+      <span class="badge s-{{ p.status }}">{{ p.status_label }}</span>
+      <span class="badge">{{ p.channel_id }}</span><span class="badge">{{ p.style }}</span>
+      {% if p.contains_mock %}<span class="badge warn">DEMO（公開不可）</span>{% endif %}
+      <span class="muted">LLM {{ p.llm_calls }}回 / 更新 {{ p.updated_at|jst }}</span>
+    </div>
+    {% if p.error %}<div class="small err-text">{{ p.error[:200] }}</div>{% endif %}
+  </li>
+{% else %}<li class="muted">企画はまだありません。</li>{% endfor %}
+</ul>
+{% endblock %}

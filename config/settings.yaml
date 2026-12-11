@@ -1,0 +1,77 @@
+application:
+  name: AI MEDIA STUDIO
+  timezone: Asia/Tokyo
+  language: ja
+  mock_mode: true
+operation:
+  paid_api_enabled: false
+  auto_publish_enabled: false
+  require_human_approval: true
+  emergency_stop: false
+  max_monthly_projects: 12
+  max_concurrent_render_jobs: 1
+  max_concurrent_research_jobs: 2
+languages:
+  enabled:
+    - ja
+    - en
+  default: ja
+video:
+  min_duration_seconds: 480
+  target_duration_seconds: 600
+  max_duration_seconds: 720
+  width: 1920
+  height: 1080
+  fps: 30
+  video_codec: libx264
+  audio_codec: aac
+  crf: 21
+  pixel_format: yuv420p
+  # Subtitles are uploaded to YouTube as caption tracks. Set true to also burn them
+  # into the picture (re-encodes the video once more).
+  burn_subtitles: false
+shorts:
+  enabled: true
+  min_duration_seconds: 20
+  max_duration_seconds: 60
+  max_per_project_per_language: 2
+  width: 1080
+  height: 1920
+assets:
+  prefer_real_photos: true
+  prefer_public_domain: true
+  ai_image_enabled: false
+  ai_video_enabled: false
+  require_license_metadata: true
+quality:
+  require_verified_sources: true
+  minimum_research_sources: 2
+  require_asset_license_check: true
+  require_fact_check: true
+  require_ai_disclosure_review: true
+  require_audio_check: true
+  require_video_check: true
+publishing:
+  provider: youtube
+  default_privacy_status: private
+  allow_public_upload: false
+  require_channel_identity_check: true
+  prevent_duplicate_upload: true
+  default_category_id: "27"
+  # YouTube Data API quota. Unit costs: 要確認 — check Google's official quota
+  # calculator and set verified: true. Defaults are intentionally conservative.
+  quota:
+    verified: false
+    daily_limit: 10000
+    unit_costs:
+      videos.insert: 1600
+      captions.insert: 400
+      thumbnails.set: 50
+      videos.update: 50
+      videos.list: 1
+      channels.list: 1
+retention:
+  keep_source_materials: true
+  keep_final_videos: true
+  temporary_files_days: 7
+  log_files_days: 90

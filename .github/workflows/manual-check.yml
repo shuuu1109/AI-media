@@ -1,0 +1,62 @@
+# Manually triggered checks. Optional live checks of free research APIs
+# (Crossref / OpenAlex) - never calls paid AI APIs and never uploads.
+name: Manual check
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_demo_pipeline:
+        description: "Run the full mock pipeline and upload the demo video as an artifact"
+        type: boolean
+        default: true
+      check_free_apis:
+        description: "Query Crossref / OpenAlex once (network)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  manual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MOCK_MODE: "true"
+      PAID_API_ENABLED: "false"
+      APP_SECRET_KEY: manual-check-secret-0123456789abcdef
+      DATA_DIR: ${{ github.workspace }}/data
+      DATABASE_URL: sqlite:///${{ github.workspace }}/data/database/media_studio.db
+      VIDEO_WIDTH: "640"
+      VIDEO_HEIGHT: "360"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+      - run: pip install -r requirements.txt
+      - name: Demo pipeline
+        if: ${{ inputs.run_demo_pipeline }}
+        run: |
+          python scripts/seed_demo.py --run
+          python -m app.cli status
+      - name: Free API check
+        if: ${{ inputs.check_free_apis }}
+        run: |
+          python - <<'PY'
+          from app.providers.crossref import CrossrefProvider
+          from app.providers.openalex import OpenAlexProvider
+          print(len(CrossrefProvider().search("Maya LiDAR", rows=2)), "crossref results")
+          print(len(OpenAlexProvider().search("Maya LiDAR", per_page=2)), "openalex results")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.run_demo_pipeline }}
+        with:
+          name: demo-output
+          path: |
+            data/projects/**/render/**/*.mp4
+            data/projects/**/shorts/**/*.mp4
+            data/projects/**/thumbnails/*
+          retention-days: 7

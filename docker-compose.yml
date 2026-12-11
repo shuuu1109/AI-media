@@ -1,0 +1,50 @@
+# Web (admin UI) + worker + scheduler sharing one SQLite file on a persistent volume.
+# Put a TLS reverse proxy (e.g. Caddy / Cloudflare Tunnel) in front of "web"
+# before exposing it to the internet; set APP_ENV=production in .env.
+services:
+  web:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - studio-data:/app/data
+      - ./config:/app/config:ro
+    restart: unless-stopped
+
+  worker:
+    build: .
+    env_file: .env
+    command: ["sh", "-c", "python -m app.cli init-db && exec python -m app.worker"]
+    volumes:
+      - studio-data:/app/data
+      - ./config:/app/config:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+    # Rendering is CPU heavy; keep it from starving the web process.
+    cpus: "1.5"
+    mem_limit: 2g
+
+  scheduler:
+    build: .
+    env_file: .env
+    command: ["python", "-m", "app.scheduler", "--interval", "600"]
+    volumes:
+      - studio-data:/app/data
+      - ./config:/app/config:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  # Optional local VOICEVOX ENGINE (free, Japanese). Start with:
+  #   docker compose --profile voicevox up -d
+  # then set VOICEVOX_URL=http://voicevox:50021 in .env. Needs ~1-2 GB RAM.
+  # Check each character's terms before publishing (docs/TTS.md). Not verified in CI.
+  voicevox:
+    image: voicevox/voicevox_engine:cpu-latest
+    profiles: ["voicevox"]
+    restart: unless-stopped
+
+volumes:
+  studio-data:

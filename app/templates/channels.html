@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>チャンネル</h1>
+{% for ch in channels %}
+<section class="card">
+  <div class="row between">
+    <div><h2>{{ ch.name_ja }}</h2><div class="muted small">{{ ch.name_en }} ({{ ch.id }})</div></div>
+    <span class="badge {{ 'ok' if ch.enabled else 'muted' }}">{{ '有効' if ch.enabled else '無効' }}</span>
+  </div>
+  <p class="small">{{ ch.config.get('brand_concept', '') }}</p>
+  <p class="small">スタイル: {{ ch.config.get('styles', [])|join(', ') }}</p>
+  {% if not ch.publishing_allowed %}<p class="flash err small">公開機能は無効です（独立審査ルール未実装のため）。</p>{% endif %}
+  <p class="small">YouTubeチャンネルID: {{ ch.youtube_channel_id or '未設定（アップロード前に channels.yaml で設定）' }}</p>
+  <div class="row">
+    <form method="post" action="/channels/{{ ch.id }}/toggle" data-confirm="{{ ch.name_ja }} を{{ '無効' if ch.enabled else '有効' }}にしますか？">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn">{{ '無効にする' if ch.enabled else '有効にする' }}</button></form>
+    {% if ch.enabled %}
+    <form method="post" action="/channels/{{ ch.id }}/discover">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn primary">ネタ収集</button></form>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

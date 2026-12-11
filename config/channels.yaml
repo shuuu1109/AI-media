@@ -1,0 +1,123 @@
+# publishing_allowed: false の チャンネルは有効化しても公開・アップロードできない。
+# youtube_channel_id: アップロード前の本人確認（チャンネル取り違え防止）に使用。
+channels:
+  - id: archaeology
+    name_ja: 世界の古代文明と歴史の謎
+    name_en: Ancient Civilizations and Mysteries
+    enabled: true
+    publishing_allowed: true
+    youtube_channel_id: null
+    brand_concept: ロマンを壊さないが、嘘はつかない。
+    script_prompt: script_archaeology
+    # default publish slot suggested on the approval screen (Asia/Tokyo, 0=Mon)
+    publish_times: ["19:00"]
+    publish_weekdays: [1, 3, 5]
+    languages:
+      - ja
+      - en
+    styles:
+      - documentary
+      - investigation
+      - research_news
+      - comparison
+      - timeline
+    topics:
+      - Maya civilization
+      - Indus Valley civilization
+      - Ancient Egypt
+      - Mesopotamia
+      - Sumer
+      - Ancient pyramids
+      - Archaeology
+      - LiDAR archaeology
+      - Lost ancient cities
+      - Ancient engineering
+      - Göbekli Tepe
+      - Nazca Lines
+      - Stonehenge
+      - Moai Easter Island
+      - Antikythera mechanism
+      - Undeciphered scripts
+      - Underwater archaeology
+      - Aztec civilization
+      - Inca civilization
+  - id: corporate
+    name_ja: 世界企業の奇妙な歴史
+    name_en: Extraordinary Corporate Histories
+    enabled: false
+    publishing_allowed: true
+    youtube_channel_id: null
+    brand_concept: 企業の歴史を、笑いと事実で。
+    script_prompt: script_corporate
+    languages:
+      - ja
+      - en
+    styles:
+      - comedy
+      - documentary
+      - historical_drama
+      - timeline
+    topics:
+      - Yamaha
+      - Nintendo
+      - Toyota
+      - Sony
+      - Honda
+      - Fujifilm
+      - Casio
+      - Apple
+      - Microsoft
+      - Google
+      - Amazon
+      - Netflix
+      - Nokia
+      - Kodak
+      - LEGO
+      - Samsung
+      - Disney
+      - Nike
+      - IKEA
+  - id: mythology
+    name_ja: 日本神話と文化の謎
+    name_en: Mysteries of Japanese Mythology
+    enabled: false
+    publishing_allowed: true
+    youtube_channel_id: null
+    brand_concept: 神話・伝承・史実・学説を区別して伝える。
+    script_prompt: script_mythology
+    languages:
+      - ja
+      - en
+    styles:
+      - mythology
+      - documentary
+      - investigation
+      - comparison
+    topics:
+      - Japanese mythology
+      - Shinto
+      - Kojiki
+      - Nihon Shoki
+      - Amaterasu
+      - Ise Shrine
+      - Izumo Taisha
+      - Kumano Sanzan
+  - id: historical_mystery
+    name_ja: 歴史ミステリー
+    name_en: Historical Mysteries
+    enabled: false
+    # 現代の犯罪事件に関する独立審査ルールが未実装のため公開機能は無効。
+    publishing_allowed: false
+    youtube_channel_id: null
+    brand_concept: 被害者への配慮と事実確認を最優先する。
+    script_prompt: script_archaeology
+    # default publish slot suggested on the approval screen (Asia/Tokyo, 0=Mon)
+    publish_times: ["19:00"]
+    publish_weekdays: [1, 3, 5]
+    languages:
+      - ja
+      - en
+    styles:
+      - investigation
+      - documentary
+    topics: []

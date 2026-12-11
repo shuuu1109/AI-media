@@ -1,0 +1,149 @@
+# Text-to-speech engines, models and characters.
+#
+# IMPORTANT
+# * "free" does NOT mean "commercially usable". Terms are managed per ENGINE,
+#   per MODEL and per CHARACTER/VOICE separately.
+# * Every entry ships with terms_verified: false. The values below are the
+#   operator's starting notes, NOT a legal confirmation: they could not be
+#   checked against the official pages from the build environment.
+#   The operator must open the official URL, read the current terms, and then
+#   press "利用規約を確認済みにする" in 設定 > ナレーション (stored with name + date).
+#   Until then, videos narrated with that voice cannot pass the quality gate.
+# * Paid external TTS must set paid: true and a verified unit price in
+#   pricing.yaml (unit_prices["tts:<engine>:<model>"], per 1,000 characters);
+#   it then goes through the budget reservation like every paid API.
+
+engines:
+  piper:
+    label: Piper (ローカル・オフライン)
+    kind: local_cli
+    paid: false
+    languages: [ja, en]
+    official_url: https://github.com/OHF-Voice/piper1-gpl
+    engine_license_note: >-
+      要確認: 旧 rhasspy/piper は MIT、後継 OHF-Voice/piper1-gpl は GPL-3.0。
+      プログラムのライセンスと音声モデルのライセンスは別。
+    supports: {speed: true, volume: post, pitch: post, pause: true}
+    voices:
+      piper_ja_custom:
+        label: 日本語モデル（.env の PIPER_JA_MODEL_PATH）
+        language: ja
+        model_license: 要確認（モデルごとの MODEL_CARD を確認）
+        commercial_use: unknown
+        credit: ""
+        terms_url: ""
+        terms_verified: false
+      piper_en_custom:
+        label: English model (PIPER_EN_MODEL_PATH)
+        language: en
+        model_license: 要確認（モデルごとの MODEL_CARD。データセット由来の制限に注意）
+        commercial_use: unknown
+        credit: ""
+        terms_url: ""
+        terms_verified: false
+
+  voicevox:
+    label: VOICEVOX ENGINE (ローカルHTTP)
+    kind: local_http
+    paid: false
+    languages: [ja]
+    official_url: https://voicevox.hiroshiba.jp/
+    engine_license_note: >-
+      要確認: ソフトウェア本体の規約と、キャラクター（音声ライブラリ）ごとの規約が別。
+      多くのキャラクターで「VOICEVOX:キャラクター名」のクレジット表記が必要とされる。
+    supports: {speed: true, volume: true, pitch: true, pause: true}
+    voices:
+      # speaker id is the VOICEVOX "style id" returned by GET /speakers on your engine
+      voicevox_3:
+        label: "ずんだもん（ノーマル） style_id=3"
+        language: ja
+        speaker_id: 3
+        model_license: キャラクター利用規約（要確認）
+        commercial_use: unknown
+        credit: "VOICEVOX:ずんだもん"
+        terms_url: https://zunko.jp/con_ongen_kiyaku.html
+        terms_verified: false
+      voicevox_2:
+        label: "四国めたん（ノーマル） style_id=2"
+        language: ja
+        speaker_id: 2
+        model_license: キャラクター利用規約（要確認）
+        commercial_use: unknown
+        credit: "VOICEVOX:四国めたん"
+        terms_url: https://zunko.jp/con_ongen_kiyaku.html
+        terms_verified: false
+
+  openjtalk:
+    label: Open JTalk (ローカルCLI)
+    kind: local_cli
+    paid: false
+    languages: [ja]
+    official_url: https://open-jtalk.sourceforge.net/
+    engine_license_note: 要確認（Open JTalk 本体は修正BSDライセンスと表記されている）
+    supports: {speed: true, volume: true, pitch: true, pause: true}
+    voices:
+      nitech_m001:
+        label: "nitech_jp_atr503_m001 (男性)"
+        language: ja
+        model_path: /usr/share/hts-voice/nitech-jp-atr503-m001/nitech_jp_atr503_m001.htsvoice
+        dictionary: /var/lib/mecab/dic/open-jtalk/naist-jdic
+        # Debian package copyright (/usr/share/doc/hts-voice-nitech-jp-atr503-m001/copyright):
+        # "The voice datas are licensed under CC-BY 3.0. But they are created by HTK ... HTK EULA
+        # non-free license."  -> attribution required; HTK EULA implications: 要確認
+        model_license: CC-BY-3.0（Debianパッケージの著作権表記より。HTK EULAとの関係は要確認）
+        commercial_use: unknown
+        credit: "音声: HTS Voice NIT ATR503 M001 (Nagoya Institute of Technology, CC BY 3.0)"
+        terms_url: http://hts.sp.nitech.ac.jp/
+        terms_verified: false
+
+  kokoro:
+    label: Kokoro TTS (ローカルPython, 82M)
+    kind: local_python
+    paid: false
+    languages: [en, ja]
+    official_url: https://huggingface.co/hexgrad/Kokoro-82M
+    engine_license_note: 要確認（モデルカードでは Apache-2.0 と表記。日本語は追加依存 misaki[ja] が必要）
+    supports: {speed: true, volume: post, pitch: post, pause: true}
+    voices:
+      af_heart:
+        label: "af_heart (American English, female)"
+        language: en
+        lang_code: a
+        model_license: 要確認（Apache-2.0 表記）
+        commercial_use: unknown
+        credit: ""
+        terms_url: https://huggingface.co/hexgrad/Kokoro-82M
+        terms_verified: false
+      jf_alpha:
+        label: "jf_alpha (日本語, female)"
+        language: ja
+        lang_code: j
+        model_license: 要確認（Apache-2.0 表記）
+        commercial_use: unknown
+        credit: ""
+        terms_url: https://huggingface.co/hexgrad/Kokoro-82M
+        terms_verified: false
+
+  espeak:
+    label: eSpeak NG (ローカルCLI・確認用)
+    kind: local_cli
+    paid: false
+    languages: [en, ja]
+    official_url: https://github.com/espeak-ng/espeak-ng
+    engine_license_note: 要確認（GPL-3.0 表記）。音質は機械的で本番ナレーションには非推奨。動作確認用。
+    supports: {speed: true, volume: true, pitch: true, pause: true}
+    voices:
+      espeak_en:
+        label: "eSpeak NG en-us"
+        language: en
+        voice: en-us
+        model_license: 要確認
+        commercial_use: unknown
+        credit: ""
+        terms_url: https://github.com/espeak-ng/espeak-ng
+        terms_verified: false
+
+# Defaults per language (the dashboard can override; stored in the DB).
+defaults:
+  ja: {engine: voicevox, voice: voicevox_3, speed: 1.0, volume: 1.0, pitch: 0.0, pause: 0.4}
+  en: {engine: kokoro, voice: af_heart, speed: 1.0, volume: 1.0, pitch: 0.0, pause: 0.4}

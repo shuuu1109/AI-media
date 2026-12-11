@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}プロンプト - {{ p.title }}{% endblock %}
+{% block content %}
+<h1>サブスクAI用プロンプト</h1>
+<p><a href="/projects/{{ p.id }}">← {{ p.title }}</a> <span class="badge">{{ p.status_label }}</span></p>
+<p class="small muted">ChatGPT・Claude・Gemini 等のアプリにコピーして使います。本システムはこれらのサービスへ自動ログイン・自動操作を行いません。取り込んだ結果も通常どおり事実確認・著作権・品質チェックを通ります。</p>
+{% for pr in prompts %}
+<section class="card">
+  <div class="row between"><h2>{{ pr.label }}</h2><button type="button" class="btn small" data-copy="prompt-{{ pr.kind }}">コピー</button></div>
+  <textarea id="prompt-{{ pr.kind }}" rows="8" readonly>{{ pr.text }}</textarea>
+</section>
+{% endfor %}
+<section class="card">
+  <h2>結果の取り込み</h2>
+  <form method="post" action="/projects/{{ p.id }}/import" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>種類<select name="kind">
+      <option value="script_ja">日本語台本</option><option value="script_en">英語台本</option><option value="sources">資料（出典）</option></select></label>
+    <label>形式<select name="fmt"><option value="auto">自動判定</option><option value="markdown">Markdown / テキスト</option><option value="json">JSON</option></select></label>
+    <label>貼り付け<textarea name="text" rows="10" placeholder="AIの回答をそのまま貼り付け"></textarea></label>
+    <label>またはファイル（.txt / .md / .json、300KBまで）<input type="file" name="file" accept=".txt,.md,.markdown,.json"></label>
+    <button class="btn primary">取り込む</button>
+  </form>
+</section>
+{% endblock %}

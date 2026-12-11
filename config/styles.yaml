@@ -1,0 +1,50 @@
+# スタイル変更だけで独自性を担保したことにしない（独自論点の記録が別途必須）。
+styles:
+  documentary:
+    name_ja: ドキュメンタリー
+    description: 落ち着いたナレーションで証拠と背景を丁寧に追う。
+    pacing: medium
+    transition: crossfade
+    narration_tone: calm
+  comedy:
+    name_ja: コメディ解説
+    description: 事実説明は正確に、ナレーターのツッコミで軽く笑いを添える。
+    pacing: fast
+    transition: cut
+    narration_tone: playful
+  investigation:
+    name_ja: 謎解き・考察
+    description: 問いを立て、証拠と仮説を検討し、分かっていない部分を明示する。
+    pacing: medium
+    transition: fade
+    narration_tone: curious
+  mythology:
+    name_ja: 神話・物語
+    description: 伝承を物語として語り、史実・学説とは明確に区別する。
+    pacing: slow
+    transition: fade
+    narration_tone: storytelling
+  historical_drama:
+    name_ja: 再現ドラマ
+    description: 史料に基づく場面再現。架空の発言は「再現」と明示する。
+    pacing: medium
+    transition: crossfade
+    narration_tone: dramatic
+  research_news:
+    name_ja: 最新研究ニュース
+    description: 最新論文の発見内容と、その意味・限界を解説する。
+    pacing: medium
+    transition: cut
+    narration_tone: informative
+  comparison:
+    name_ja: 比較・検証
+    description: 複数の文明・企業・伝承を並べて共通点と相違点を検証する。
+    pacing: medium
+    transition: crossfade
+    narration_tone: analytical
+  timeline:
+    name_ja: 時系列解説
+    description: 年表に沿って出来事を整理し、転換点を強調する。
+    pacing: medium
+    transition: crossfade
+    narration_tone: informative

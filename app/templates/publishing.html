@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>投稿・公開予約</h1>
+<section class="card">
+  <h2>YouTube連携</h2>
+  {% if youtube_configured %}<p><span class="badge ok">連携済み</span></p>
+  {% elif oauth_ready %}<p>{% for c in channels|default([]) %}<a class="btn primary" href="/publishing/oauth/start?channel={{ c.id }}">{{ c.name_ja }} をYouTubeと連携</a> {% else %}<a class="btn primary" href="/publishing/oauth/start">YouTubeと連携する</a>{% endfor %}</p>
+  {% else %}<p class="small muted">YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET / YOUTUBE_REDIRECT_URI / YOUTUBE_TOKEN_ENCRYPTION_KEY を設定してください（docs/YOUTUBE_SETUP.md）。</p>{% endif %}
+  <p class="small">既定の公開状態: {{ publishing.get('default_privacy_status') }} / 公開アップロード許可: {{ publishing.get('allow_public_upload') }} / 重複防止: {{ publishing.get('prevent_duplicate_upload') }}</p>
+</section>
+<section class="card">
+  <h2>承認済み（未アップロード）</h2>
+  <ul class="list">{% for p in approved %}
+    <li><a href="/projects/{{ p.id }}">{{ p.title }}</a> {% if p.scheduled_publish_at %}<span class="badge">予約 {{ p.scheduled_publish_at|jst }}</span>{% endif %}
+      {% if blockers[p.id] %}<div class="small err-text">{{ blockers[p.id]|join(' / ') }}</div>
+      {% else %}<form method="post" action="/publishing/{{ p.id }}/upload"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small">アップロード再試行</button></form>{% endif %}</li>
+  {% else %}<li class="muted">なし</li>{% endfor %}</ul>
+</section>
+<section class="card">
+  <h2>アップロード履歴</h2>
+  <div class="table-wrap"><table class="small">
+    <tr><th>企画</th><th>言語</th><th>種別</th><th>状態</th><th>公開</th><th>予約</th><th>動画ID</th></tr>
+    {% for u in uploads %}<tr><td><a href="/projects/{{ u.project_id }}">#{{ u.project_id }}</a></td><td>{{ u.language }}</td><td>{{ u.kind }}</td>
+      <td>{{ u.status }}</td><td>{{ u.privacy_status }}</td><td>{{ u.publish_at|jst }}</td><td>{{ u.youtube_video_id or '-' }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">なし</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

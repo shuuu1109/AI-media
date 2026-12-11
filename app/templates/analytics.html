@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row between"><h1>分析</h1>
+  <form method="post" action="/analytics/refresh"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small">データ取得</button></form></div>
+{% if rows and rows[0].mock %}<div class="flash err">表示中の数値はデモデータです（Mockモード）。企画評価には反映されません。</div>{% endif %}
+<section class="card"><h2>日別再生数（直近30日）</h2>
+  <div class="bars" role="img" aria-label="日別再生数">
+    {% for day, views, mock in daily %}<div class="bar" title="{{ day }}: {{ views }}回"><span data-h="{{ ((views or 0) / (peak or 1) * 100)|round|int }}"></span></div>{% endfor %}
+  </div>
+</section>
+<section class="card"><h2>企画別</h2>
+  <div class="table-wrap"><table class="small">
+    <tr><th>企画</th><th>再生</th><th>総再生時間(分)</th><th>登録者増</th><th>推定収益</th><th>制作費</th><th>1000再生あたり費用</th></tr>
+    {% for r in rows %}<tr><td><a href="/projects/{{ r.project_id }}">{{ r.title[:40] }}</a></td><td>{{ '{:,}'.format(r.views) }}</td><td>{{ r.watch_minutes }}</td>
+      <td>{{ r.subscribers_gained }}</td><td>{{ r.estimated_revenue_jpy|yen }}</td><td>{{ r.spent_jpy|yen }}</td><td>{{ r.cost_per_1000_views|yen }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">データがありません</td></tr>{% endfor %}
+  </table></div>
+  <p class="small muted">実測の再生実績（デモを除く）はキーワード単位で次回の企画評価（興味スコア）に反映されます。</p>
+</section>
+{% endblock %}

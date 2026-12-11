@@ -1,0 +1,58 @@
+# モデルIDは推測で固定しない。公式ドキュメントで確認した値を
+# 環境変数 (GEMINI_MODEL 等) または下記 model に設定する。
+# tier: economy / quality のどちらに、どのプロバイダーを使うかを tiers で指定する。
+providers:
+  mock:
+    enabled: true
+  gemini:
+    enabled: false
+    model: null
+  openai:
+    enabled: false
+    model: null
+  anthropic:
+    enabled: false
+    model: null
+tiers:
+  economy: gemini
+  quality: anthropic
+routing:
+  topic_scoring:
+    tier: economy
+    max_input_tokens: 4000
+    max_output_tokens: 1000
+  research_summary:
+    tier: economy
+    max_input_tokens: 16000
+    max_output_tokens: 2500
+  fact_check:
+    tier: quality
+    max_input_tokens: 20000
+    max_output_tokens: 3500
+  script_generation:
+    tier: quality
+    max_input_tokens: 12000
+    max_output_tokens: 5000
+  localization:
+    tier: economy
+    max_input_tokens: 8000
+    max_output_tokens: 5000
+  scene_planning:
+    tier: economy
+    max_input_tokens: 8000
+    max_output_tokens: 2000
+  metadata:
+    tier: economy
+    max_input_tokens: 3000
+    max_output_tokens: 800
+  quality_review:
+    tier: quality
+    max_input_tokens: 10000
+    max_output_tokens: 2000
+fallback:
+  enabled: false
+  max_attempts: 1
+cache:
+  enabled: true
+  include_model_version: true
+  include_prompt_version: true

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ p.title }} - {{ app_name }}{% endblock %}
+{% block content %}
+<h1>{{ p.title }}</h1>
+<div class="row wrap">
+  <span class="badge s-{{ p.status }}">{{ p.status_label }}</span>
+  <span class="badge">{{ p.channel.name_ja }}</span><span class="badge">スタイル: {{ p.style }}</span>
+  {% if p.contains_mock %}<span class="badge warn">DEMO（Mockデータ・公開不可）</span>{% endif %}
+</div>
+{% if p.error %}<div class="flash err">{{ p.error }}</div>{% endif %}
+<nav class="row wrap">
+  <a class="chip {{ 'active' if p.status == 'awaiting_input' }}" href="/projects/{{ p.id }}/prompts">サブスクAI用プロンプト・取り込み</a>
+  <a class="chip" href="/assets?project_id={{ p.id }}">素材アップロード・割り当て</a>
+</nav>
+
+<section class="card">
+  <h2>独自性の記録</h2>
+  <table class="kv">
+    <tr><th>独自の論点</th><td>{{ p.unique_angle or '-' }}</td></tr>
+    <tr><th>視聴者が得られる知識</th><td>{{ p.viewer_takeaway or '-' }}</td></tr>
+    <tr><th>他動画との差別化</th><td>{{ p.differentiation or '-' }}</td></tr>
+    <tr><th>使用した演出</th><td>{{ p.style }}</td></tr>
+    <tr><th>過去動画との重複度</th><td>{{ (p.overlap_score * 100)|round|int }}%</td></tr>
+    <tr><th>参照資料</th><td>{{ p.sources|length }}件</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>コスト・AI使用量</h2>
+  <table class="kv">
+    <tr><th>LLM呼び出し</th><td>{{ p.llm_calls }} / {{ settings.max_project_llm_calls }}</td></tr>
+    <tr><th>入力トークン</th><td>{{ '{:,}'.format(p.input_tokens) }} / {{ '{:,}'.format(settings.max_project_input_tokens) }}</td></tr>
+    <tr><th>出力トークン</th><td>{{ '{:,}'.format(p.output_tokens) }} / {{ '{:,}'.format(settings.max_project_output_tokens) }}</td></tr>
+    <tr><th>実費（確定）</th><td>{{ spend|selectattr('status', 'equalto', 'settled')|map(attribute='actual_jpy')|sum|yen }} / 上限 {{ settings.project_budget_jpy|yen }}</td></tr>
+  </table>
+</section>
+
+{% set videos = p.outputs|selectattr('kind', 'in', ['video', 'shorts'])|list %}
+{% if videos or p.outputs %}
+<section class="card">
+  <h2>プレビュー</h2>
+  {% for o in p.outputs|sort(attribute='language') %}
+    {% if o.kind == 'video' %}<h3>長尺 ({{ o.language }})</h3><video class="media" controls playsinline preload="metadata" src="/projects/{{ p.id }}/files/{{ o.id }}?inline=1"></video>
+    {% elif o.kind == 'shorts' %}<h3>Shorts ({{ o.language }})</h3><video class="media vertical" controls playsinline preload="metadata" src="/projects/{{ p.id }}/files/{{ o.id }}?inline=1"></video>
+    {% elif o.kind == 'thumbnail' %}<h3>サムネイル ({{ o.language }})</h3><img class="media" src="/projects/{{ p.id }}/files/{{ o.id }}?inline=1" alt="thumbnail">
+    {% elif o.kind == 'audio' %}<h3>ナレーション ({{ o.language }})</h3><audio controls preload="none" src="/projects/{{ p.id }}/files/{{ o.id }}?inline=1"></audio>{% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>成果物</h2>
+  <ul class="list">{% for o in p.outputs|sort(attribute='kind') %}
+    <li><a href="/projects/{{ p.id }}/files/{{ o.id }}">{{ o.kind }} ({{ o.language }})</a>
+      <span class="muted small">{% if o.duration_seconds %}{{ o.duration_seconds|round(1) }}秒 {% endif %}{% if o.width %}{{ o.width }}×{{ o.height }}{% endif %}</span></li>
+  {% else %}<li class="muted">まだありません</li>{% endfor %}</ul>
+</section>
+
+{% if p.quality_report %}
+<section class="card">
+  <h2>品質チェック {% if p.quality_report.passed %}<span class="badge ok">合格</span>{% else %}<span class="badge danger">不合格</span>{% endif %}</h2>
+  <ul class="list small">{% for c in p.quality_report.checks %}
+    <li><span class="badge {{ 'ok' if c.status == 'pass' else 'warn' if c.status == 'warn' else 'danger' }}">{{ c.status }}</span> {{ c.label }} <span class="muted">{{ c.detail }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>事実確認（{{ p.claims|length }}件）</h2>
+  {% for c in p.claims %}
+  <div class="claim {{ 'blocked' if c.publication_blocked }}">
+    <div class="row between"><strong>{{ c.claim_key }}</strong>
+      <span class="badge c-{{ c.classification }}">{{ claim_labels[c.classification] }}</span></div>
+    <p>{{ c.text }}</p>
+    <p class="small muted">裏付け: {{ c.supporting_source_ids|join(', ') or 'なし' }} / 確信度 {{ (c.confidence * 100)|round|int }}%{% if c.reviewed_by_human %} / 人間レビュー済み{% endif %}</p>
+    <p class="small">{{ c.explanation }}</p>
+    {% if c.recommended_revision %}<p class="small">修正案: {{ c.recommended_revision }}</p>{% endif %}
+    <form method="post" action="/projects/{{ p.id }}/claims/{{ c.id }}/review" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <select name="classification">{% for k, v in claim_labels.items() %}<option value="{{ k }}" {{ 'selected' if k == c.classification }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn small">人間レビューで確定</button>
+    </form>
+  </div>
+  {% else %}<p class="muted">まだありません</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>参照資料（{{ p.sources|length }}件）</h2>
+  <ul class="list small">{% for s in p.sources %}
+    <li><strong>[{{ s.source_key }}]</strong> {{ s.title }} {% if s.trusted %}<span class="badge ok">信頼</span>{% endif %}{% if s.contains_mock %}<span class="badge warn">DEMO</span>{% endif %}
+      <div class="muted">{{ s.publisher or '' }} {{ s.published or '' }} {% if s.url %}<a href="{{ s.url }}" rel="noopener noreferrer" target="_blank">{{ s.url[:60] }}</a>{% endif %}</div>
+      <details><summary>要約・抜粋</summary>
+        <ul>{% for k in s.summary.get('key_points', []) %}<li>{{ k }}</li>{% endfor %}</ul>
+        <p class="muted">{{ s.excerpt[:1200] }}</p></details></li>
+  {% else %}<li class="muted">まだありません</li>{% endfor %}</ul>
+  <details><summary>資料を手動追加（公式サイト・論文本文などの抜粋）</summary>
+    <form method="post" action="/projects/{{ p.id }}/sources" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>タイトル<input name="title" required></label>
+      <label>URL<input name="url" type="url"></label>
+      <label>発行元<input name="publisher"></label>
+      <label>発行年<input name="published"></label>
+      <label>本文抜粋（利用規約の範囲内で）<textarea name="text" rows="5" required></textarea></label>
+      <button class="btn">追加</button>
+    </form>
+  </details>
+</section>
+
+<section class="card">
+  <h2>台本</h2>
+  {% if p.script %}
+  <p><strong>{{ p.script.get('title') }}</strong></p>
+  {% for s in p.script.get('sections', []) %}<details><summary>{{ s.id }} {{ s.heading }}</summary><p class="small">{{ s.narration }}</p></details>{% endfor %}
+  {% else %}<p class="muted">未作成</p>{% endif %}
+  <details><summary>台本JSONを手動インポート（チャット契約で作成した台本など）</summary>
+    <p class="small muted">必須: title, hook, unique_angle, viewer_takeaway, sections[{id, heading, narration, claim_ids, source_ids}], claims[{claim_id, text, source_ids, importance}]。source_ids は上記の S1, S2... を使用。インポート後も事実確認を必ず通過します。</p>
+    <form method="post" action="/projects/{{ p.id }}/script" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <textarea name="script_json" rows="8" required></textarea>
+      <button class="btn">インポート</button>
+    </form>
+  </details>
+</section>
+
+<section class="card">
+  <h2>工程の再開</h2>
+  <form method="post" action="/projects/{{ p.id }}/resume" class="row" data-confirm="選択した工程から再実行しますか？">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <select name="stage">{% for s in resumable %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+    <button class="btn">再開</button>
+  </form>
+  <h3>ジョブ履歴</h3>
+  <ul class="list small">{% for j in jobs %}<li>#{{ j.id }} {{ j.job_type }} <span class="badge">{{ j.status }}</span> <span class="muted">{{ j.created_at|jst }}</span>{% if j.error %}<div class="err-text">{{ j.error[:200] }}</div>{% endif %}</li>{% endfor %}</ul>
+</section>
+
+<section class="card">
+  <h2>使用素材とライセンス</h2>
+  <ul class="list small">{% for a in assets %}
+    <li>{{ a.asset_id }} <span class="badge">{{ a.origin }}</span> <span class="badge {{ 'ok' if a.publication_allowed else 'danger' }}">{{ a.license or '不明' }}</span>
+      {% if a.ai_generated %}<span class="badge warn">AI生成</span>{% endif %}<div class="muted">{{ a.license_notes }}</div></li>
+  {% else %}<li class="muted">まだありません</li>{% endfor %}</ul>
+</section>
+{% endblock %}

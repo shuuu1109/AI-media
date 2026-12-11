@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>API・トークン管理</h1>
+<section class="card"><h2>今月</h2>
+  <table class="kv">
+    <tr><th>制作モード</th><td>{{ mode }}</td></tr>
+    <tr><th>確定支出 / 予約中</th><td>{{ budget.monthly_spent|yen }} / {{ budget.monthly_reserved|yen }}</td></tr>
+    <tr><th>残り（変動費枠）</th><td>{{ budget.monthly_remaining|yen }}</td></tr>
+    <tr><th>キャッシュ</th><td>ヒット {{ cache.hits }} / ミス {{ cache.misses }}（推定節約 {{ cache.estimated_saved_jpy|yen }}）</td></tr>
+    <tr><th>YouTube API割り当て（本日）</th><td>{{ quota.used_today }} / {{ quota.daily_limit }} units {% if not quota.verified %}<span class="badge warn">単価要確認</span>{% endif %}</td></tr>
+  </table></section>
+<section class="card"><h2>使用量（無料・有料別）</h2>
+  <table class="small"><tr><th>種別</th><th>エンジン/操作</th><th>区分</th><th>量</th></tr>
+  {% for u in usage %}<tr><td>{{ {'tts_chars': 'TTS文字数', 'tts_seconds': 'TTS秒数', 'ai_image': 'AI画像', 'yt_quota': 'YouTube units'}.get(u.kind, u.kind) }}</td><td>{{ u.engine }}</td><td>{{ '有料' if u.paid else '無料' }}</td><td>{{ u.amount|round(1) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">なし</td></tr>{% endfor %}</table></section>
+<section class="card"><h2>企画別トークン</h2>
+  <table class="small"><tr><th>企画</th><th>LLM呼出</th><th>入力</th><th>出力</th><th>AI画像</th></tr>
+  {% for p in projects %}<tr><td><a href="/projects/{{ p.id }}">{{ p.title[:24] }}</a></td><td>{{ p.llm_calls }}/{{ settings.max_project_llm_calls }}</td><td>{{ p.input_tokens }}</td><td>{{ p.output_tokens }}</td><td>{{ p.ai_images }}/{{ settings.max_project_ai_images }}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2>有料API呼び出し履歴</h2>
+  <ul class="list small">{% for e in entries %}<li>{{ e.created_at|jst }} {{ e.provider }} {{ e.model }} {{ e.task }} <span class="badge">{{ e.status }}</span> 予約 {{ e.reserved_jpy|yen }} / 実費 {{ (e.actual_jpy or 0)|yen }} <span class="muted">in {{ e.input_tokens }} / out {{ e.output_tokens }}</span></li>{% else %}<li class="muted">有料APIの呼び出しはありません</li>{% endfor %}</ul></section>
+{% endblock %}

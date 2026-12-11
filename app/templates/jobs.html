@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>ジョブ</h1>
+<div class="row wrap">
+  <a class="chip {{ 'active' if not status }}" href="/jobs">すべて</a>
+  {% for s in ['queued', 'running', 'succeeded', 'failed', 'blocked', 'cancelled'] %}
+  <a class="chip {{ 'active' if status == s }}" href="/jobs?status={{ s }}">{{ s }} ({{ counts.get(s, 0) }})</a>{% endfor %}
+</div>
+<p class="small muted">動画生成などの重い処理はワーカープロセス（<code>python -m app.worker</code>）で実行されます。</p>
+<ul class="list">{% for j in jobs %}
+  <li class="card"><div class="row between"><strong>#{{ j.id }} {{ j.job_type }}</strong><span class="badge">{{ j.status }}</span></div>
+    <div class="small muted">{% if j.project_id %}<a href="/projects/{{ j.project_id }}">project#{{ j.project_id }}</a>{% endif %} {{ j.channel_id or '' }} 試行 {{ j.attempts }}/{{ j.max_attempts }} / 作成 {{ j.created_at|jst }}</div>
+    {% if j.error %}<div class="small err-text">{{ j.error[:400] }}</div>{% endif %}
+    <div class="row">
+      {% if j.status in ['failed', 'blocked', 'cancelled'] %}<form method="post" action="/jobs/{{ j.id }}/retry"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small">再実行</button></form>{% endif %}
+      {% if j.status in ['queued', 'failed', 'blocked'] %}<form method="post" action="/jobs/{{ j.id }}/cancel"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small">キャンセル</button></form>{% endif %}
+    </div></li>
+{% else %}<li class="muted">ジョブはありません</li>{% endfor %}</ul>
+{% endblock %}

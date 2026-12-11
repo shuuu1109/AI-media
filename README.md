@@ -58,14 +58,26 @@ Budget Manager / Emergency Stop は全ての有料処理・ジョブ取得の前
 - [COST_MANAGEMENT.md](docs/COST_MANAGEMENT.md) — 予算・トークン・キャッシュ
 - [CONTENT_POLICY.md](docs/CONTENT_POLICY.md) — 事実確認・著作権・チャンネル別ルール
 - [YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md) — OAuth・アップロード・公開予約
-- [OPERATIONS.md](docs/OPERATIONS.md) — 日常運用・緊急停止・バックアップ
+- [OPERATIONS.md](docs/OPERATIONS.md) — 日常運用・緊急停止・スケジューラー・バックアップ
+- [ASSISTED_WORKFLOW.md](docs/ASSISTED_WORKFLOW.md) — 無料・半自動モード（サブスクAIの貼り付け）の iPhone 操作手順
+- [TTS.md](docs/TTS.md) — ナレーションエンジンの比較・規約・推奨
+- [CLOUD_HOSTING.md](docs/CLOUD_HOSTING.md) — 運用サーバーの比較（料金は未確認）
+- [AUDIT.md](docs/AUDIT.md) — 機能ごとの実装・検証状況
+- [projects/ARCH-001.md](docs/projects/ARCH-001.md) — 最初の実企画の検証項目と必要な設定
 
 ## 機能の状態
 
 | 機能 | 状態 |
 |---|---|
-| ネタ収集・企画評価・重複判定・資料収集・事実確認・台本（AI/手動インポート）・英語化・映像構成・素材収集・ナレーション(Piper)・字幕・動画編集・サムネイル・Shorts・品質チェック・承認・YouTube投稿/予約・分析・競合調査 | 利用可能 |
-| AI画像生成 | 無効（設定で有効化。予算経由） |
+| ネタ収集・企画評価・重複判定・資料収集・事実確認・台本（AI/手動インポート）・英語化・映像構成・素材収集・ナレーション・字幕・動画編集・サムネイル・Shorts・品質チェック・承認・YouTube投稿/予約・分析・競合調査 | 利用可能 |
+| 制作モード（FREE_ASSISTED 既定 / LOW_COST_AUTO / FULL_AUTO は .env で許可した場合のみ） | 利用可能 |
+| サブスクAI用プロンプト7種・テキスト/Markdown/JSON/ファイル取り込み | 利用可能（非公式API・ブラウザ自動操作は不使用） |
+| ナレーション: Open JTalk・eSpeak NG | 実音声で動作確認済み |
+| ナレーション: VOICEVOX・Kokoro・Piper | 実装済み・**未検証** |
+| 場面切り替え（クロスフェード）・字幕焼き込み（任意）・無音/黒画面/音声と映像の長さ/字幕の検査 | 利用可能 |
+| 素材の手動アップロード・場面割り当て・重複検出・AI画像の表示 | 利用可能 |
+| 再開可能アップロード・チャンネル別認証・クォータ管理・公開予約の取り消し | 実装済み・テストはモックのみ（実アカウント未接続） |
+| AI画像生成 | 無効（設定で有効化。予算経由・解像度別単価が必要） |
 | AI動画生成 | 未対応 |
 | 承認なしの自動公開 | 無効（初期版は承認必須） |
 | CHANNEL-02 企業史 / CHANNEL-03 日本神話 | 実装済み・初期無効（管理画面で有効化） |

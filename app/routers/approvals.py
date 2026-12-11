@@ -11,7 +11,13 @@ from app.models import Approval, Project, ProjectStatus
 from app.routers._common import back
 from app.security import SessionData
 from app.services import job_manager
-from app.services.publisher import PublishBlockedError, approval_blockers, approve, reject
+from app.services.publisher import (
+    PublishBlockedError,
+    approval_blockers,
+    approve,
+    next_publish_slot,
+    reject,
+)
 from app.web import render
 
 router = APIRouter()
@@ -32,8 +38,15 @@ def approvals_page(
     )
     history = db.execute(select(Approval).order_by(Approval.id.desc()).limit(30)).scalars().all()
     blockers = {p.id: approval_blockers(p, ai_disclosure_confirmed=True) for p in waiting}
+    # Suggested publish time from the channel's publish_times (prefilled, editable).
+    slots = {}
+    for p in waiting:
+        slot = next_publish_slot(p.channel)
+        slots[p.id] = slot.strftime("%Y-%m-%dT%H:%M") if slot else ""
     return render(
-        request, "approvals.html", {"projects": waiting, "history": history, "blockers": blockers}
+        request,
+        "approvals.html",
+        {"projects": waiting, "history": history, "blockers": blockers, "slots": slots},
     )
 
 

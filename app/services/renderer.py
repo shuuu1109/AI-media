@@ -303,7 +303,7 @@ def detect_intervals(path: Path, kind: str, min_seconds: float) -> list[tuple[fl
         filt = ["-vn", "-af", f"silencedetect=noise=-50dB:d={min_seconds}"]
         start_re, end_re = r"silence_start: (-?[\d.]+)", r"silence_end: (-?[\d.]+)"
     else:
-        filt = ["-an", "-vf", f"blackdetect=d={min_seconds}:pix_th=0.10"]
+        filt = ["-an", "-vf", f"blackdetect=d={min_seconds}:pix_th=0.04"]
         start_re, end_re = r"black_start:(-?[\d.]+)", r"black_end:(-?[\d.]+)"
     proc = subprocess.run(
         [s.ffmpeg_path, "-hide_banner", "-nostats", "-i", str(path), *filt, "-f", "null", "-"],

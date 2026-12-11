@@ -3,7 +3,7 @@
 1. Create an OAuth client in Google Cloud Console (see docs/YOUTUBE_SETUP.md)
 2. Set YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET / YOUTUBE_REDIRECT_URI /
    YOUTUBE_TOKEN_ENCRYPTION_KEY in .env
-3. python scripts/authorize_youtube.py
+3. python scripts/authorize_youtube.py --channel archaeology
 4. Open the printed URL, approve, then paste the ``code`` parameter from the
    redirect URL back here. The token is stored encrypted in data/secrets/.
 """
@@ -21,7 +21,12 @@ from app.providers.youtube import YouTubeClient  # noqa: E402
 
 
 def main() -> int:
-    client = YouTubeClient()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--channel", default="", help="channel id from channels.yaml")
+    args = parser.parse_args()
+    client = YouTubeClient(channel_id=args.channel or None)
     state = secrets.token_urlsafe(16)
     print("Open this URL, sign in with the channel owner account and approve:\n")
     print(client.authorization_url(state))

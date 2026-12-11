@@ -11,7 +11,7 @@
   {% else %}
   <form method="post" action="/approvals/{{ p.id }}/approve" class="stack" data-confirm="承認してアップロード（非公開/予約）を開始しますか？">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>公開予約日時（日本時間・空欄なら非公開でアップロード）<input type="datetime-local" name="publish_at"></label>
+    <label>公開予約日時（日本時間・チャンネルの公開時刻を初期表示。空欄にすると非公開のままアップロード）<input type="datetime-local" name="publish_at" value="{{ slots[p.id] }}"></label>
     <label class="check"><input type="checkbox" name="ai_disclosure_confirmed"> AI生成・合成コンテンツの開示設定を確認しました</label>
     <label>コメント<input name="comment" maxlength="2000"></label>
     <button class="btn primary">承認</button>

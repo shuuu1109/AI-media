@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.dependencies import current_session, get_db, require_csrf
-from app.models import AuditLog, Project, ProjectStatus, Upload
+from app.models import AuditLog, Channel, Project, ProjectStatus, Upload
 from app.routers._common import back
 from app.security import SessionData
 from app.services import job_manager
@@ -45,6 +45,9 @@ def publishing_page(
                 s.youtube_client_id and s.youtube_redirect_uri and s.youtube_token_encryption_key
             ),
             "publishing": s.section("publishing"),
+            "channels": db.execute(select(Channel).where(Channel.enabled.is_(True)))
+            .scalars()
+            .all(),
         },
     )
 
@@ -64,9 +67,12 @@ def enqueue_upload(
 
 
 @router.get("/publishing/oauth/start")
-def oauth_start(_user: SessionData = Depends(current_session)):
+def oauth_start(channel: str = "", _user: SessionData = Depends(current_session)):
     from app.providers.youtube import YouTubeClient, YouTubeNotConfiguredError
 
+    known = {c["id"] for c in get_settings().channel_defs}
+    if channel and channel not in known:
+        return back("/publishing", "不明なチャンネルです", error=True)
     state = secrets.token_urlsafe(24)
     try:
         url = YouTubeClient().authorization_url(state)
@@ -75,7 +81,7 @@ def oauth_start(_user: SessionData = Depends(current_session)):
     resp = RedirectResponse(url, status_code=303)
     resp.set_cookie(
         STATE_COOKIE,
-        state,
+        f"{state}|{channel}",
         max_age=600,
         httponly=True,
         samesite="lax",
@@ -94,14 +100,27 @@ def oauth_callback(
 ):
     from app.providers.youtube import YouTubeAPIError, YouTubeClient, YouTubeNotConfiguredError
 
-    expected = request.cookies.get(STATE_COOKIE, "")
+    expected, _, channel = request.cookies.get(STATE_COOKIE, "").partition("|")
     if not code or not expected or not hmac.compare_digest(expected, state):
         return back("/publishing", "OAuth state が一致しません", error=True)
     try:
-        YouTubeClient().exchange_code(code)
+        client = YouTubeClient(channel_id=channel or None)
+        client.exchange_code(code)
+        authorized = client.my_channel()
     except (YouTubeAPIError, YouTubeNotConfiguredError) as exc:
         return back("/publishing", str(exc), error=True)
-    db.add(AuditLog(actor=user.username, action="youtube_authorized", target="youtube"))
-    resp = back("/publishing", "YouTube連携が完了しました")
+    db.add(
+        AuditLog(
+            actor=user.username,
+            action="youtube_authorized",
+            target=f"youtube:{channel or 'default'}",
+            detail={"youtube_channel_id": authorized.get("id")},
+        )
+    )
+    resp = back(
+        "/publishing",
+        f"YouTube連携が完了しました（{authorized.get('id')}）。"
+        "channels.yaml の youtube_channel_id と一致しているか確認してください。",
+    )
     resp.delete_cookie(STATE_COOKIE)
     return resp

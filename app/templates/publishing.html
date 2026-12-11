@@ -4,7 +4,7 @@
 <section class="card">
   <h2>YouTube連携</h2>
   {% if youtube_configured %}<p><span class="badge ok">連携済み</span></p>
-  {% elif oauth_ready %}<p><a class="btn primary" href="/publishing/oauth/start">YouTubeと連携する</a></p>
+  {% elif oauth_ready %}<p>{% for c in channels|default([]) %}<a class="btn primary" href="/publishing/oauth/start?channel={{ c.id }}">{{ c.name_ja }} をYouTubeと連携</a> {% else %}<a class="btn primary" href="/publishing/oauth/start">YouTubeと連携する</a>{% endfor %}</p>
   {% else %}<p class="small muted">YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET / YOUTUBE_REDIRECT_URI / YOUTUBE_TOKEN_ENCRYPTION_KEY を設定してください（docs/YOUTUBE_SETUP.md）。</p>{% endif %}
   <p class="small">既定の公開状態: {{ publishing.get('default_privacy_status') }} / 公開アップロード許可: {{ publishing.get('allow_public_upload') }} / 重複防止: {{ publishing.get('prevent_duplicate_upload') }}</p>
 </section>

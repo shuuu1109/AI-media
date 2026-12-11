@@ -142,6 +142,11 @@ def _card_lang(scene: dict[str, Any], project: Project, lang: str) -> tuple[str,
         if lang == "en":
             return badge, card.get("subtitle", "").replace("出典", "Sources"), badge
         return card.get("title", ""), card.get("subtitle", ""), badge
+    if lang == "en" and scene.get("visual_type") == "photo":
+        # photo fallback card: use the English heading of the same scene/section
+        en_sections = {x["id"]: x for x in (project.script_en or {}).get("sections", [])}
+        heading = (en_sections.get(scene.get("section_id", "")) or {}).get("heading", "")
+        return heading or (project.script_en or {}).get("title", ""), "", None
     if lang == "en" and scene.get("visual_type") == "card":
         en = project.script_en or {}
         return en.get("title", card.get("title", "")), en.get("hook", ""), None

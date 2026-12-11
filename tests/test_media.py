@@ -257,3 +257,15 @@ def test_project_input_token_limit(settings):
         pid = make_project(s).id
     with pytest.raises(ProjectLimitExceededError, match="input token"):
         AIGateway(settings)._claim_project_call(pid, 50, 10)
+
+
+def test_english_cards_do_not_reuse_japanese_headings():
+    from app.services.asset_manager import _card_lang
+
+    with session_scope() as s:
+        p = make_project(s)
+        p.script_en = {"title": "T", "sections": [{"id": "sec2", "heading": "What S2 shows"}]}
+        scene = {"scene_id": "sec2-a", "section_id": "sec2", "visual_type": "photo",
+                 "card": {"title": "資料S2が示すこと", "subtitle": ""}}  # fmt: skip
+        assert _card_lang(scene, p, "en")[0] == "What S2 shows"
+        assert _card_lang(scene, p, "ja")[0] == "資料S2が示すこと"

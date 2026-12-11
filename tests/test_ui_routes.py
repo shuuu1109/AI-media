@@ -72,3 +72,23 @@ def test_mode_and_emergency_forms(client):
     assert r.status_code == 303
     page = client.get("/emergency").text
     assert "テスト停止" in page and "取り消されません" in page
+
+
+def test_approval_prefills_channel_slot_and_oauth_per_channel(client, monkeypatch, tmp_path):
+    from tests.test_publishing import _ready_project
+
+    login(client)
+    with session_scope() as s:
+        _ready_project(s, tmp_path)
+    html = client.get("/approvals").text
+    # archaeology publishes at 19:00 (channels.yaml) -> prefilled datetime-local value
+    assert 'name="publish_at" value="20' in html and 'T19:00"' in html
+
+    from app.config import get_settings
+
+    s = get_settings()
+    monkeypatch.setattr(s, "youtube_client_id", "cid", raising=False)
+    monkeypatch.setattr(s, "youtube_redirect_uri", "https://x/cb", raising=False)
+    monkeypatch.setattr(s, "youtube_token_encryption_key", "k", raising=False)
+    html = client.get("/publishing").text
+    assert "/publishing/oauth/start?channel=archaeology" in html

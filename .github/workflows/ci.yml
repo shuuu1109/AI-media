@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install system packages
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk open-jtalk open-jtalk-mecab-naist-jdic hts-voice-nitech-jp-atr503-m001 espeak-ng
       - name: Install Python dependencies
         run: pip install -r requirements.txt pytest ruff
       - name: Lint
@@ -54,3 +54,17 @@ jobs:
           done
           docker logs ams
           exit 1
+      - name: Local TTS inside the image (Open JTalk / eSpeak NG)
+        run: |
+          docker run --rm -e APP_SECRET_KEY=ci-secret-key-0123456789abcdef0123456789 \
+            ai-media-studio:ci python -c "
+          from pathlib import Path
+          from app.providers.tts import VoiceSettings, get_engine
+          from app.services.renderer import probe
+          for eng, voice, text in [('openjtalk', 'nitech_m001', 'マヤ文明の都市が見つかりました。'),
+                                   ('espeak', 'espeak_en', 'A Maya city was found.')]:
+              out = get_engine(eng).synthesize(text, VoiceSettings(eng, voice), Path(f'/tmp/{eng}.wav'))
+              d = probe(out).duration
+              print(eng, d)
+              assert d > 0.5
+          "

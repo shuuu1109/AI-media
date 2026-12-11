@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>設定・その他</h1>
+<nav class="row wrap">
+  <a class="chip" href="/channels">チャンネル</a><a class="chip" href="/jobs">ジョブ</a>
+  <a class="chip" href="/publishing">投稿・予約</a><a class="chip" href="/analytics">分析</a>
+</nav>
+<section class="card">
+  <h2>運転状態</h2>
+  <table class="kv">
+    <tr><th>緊急停止</th><td>{{ 'ON' if flags.emergency_stop else 'OFF' }}
+      <form method="post" action="/settings/flags" class="inline" data-confirm="緊急停止を{{ 'OFF' if flags.emergency_stop else 'ON' }}にしますか？">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="flag" value="emergency_stop">
+        <input type="hidden" name="value" value="{{ 'off' if flags.emergency_stop else 'on' }}">
+        <button class="btn small {{ '' if flags.emergency_stop else 'danger' }}">{{ '解除' if flags.emergency_stop else '緊急停止' }}</button></form></td></tr>
+    <tr><th>有料API</th><td>{{ 'ON' if flags.paid_api_enabled else 'OFF' }} {% if not flags.paid_api_env %}<span class="muted small">(.env で無効)</span>{% endif %}
+      {% if flags.paid_api_env %}<form method="post" action="/settings/flags" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="flag" value="paid_api_enabled">
+        <input type="hidden" name="value" value="{{ 'off' if flags.paid_api_enabled else 'on' }}">
+        <button class="btn small">{{ '停止' if flags.paid_api_enabled else '許可' }}</button></form>{% endif %}</td></tr>
+    <tr><th>Mockモード</th><td>{{ 'ON' if flags.mock_mode else 'OFF' }} <span class="muted small">(.env で変更)</span></td></tr>
+    <tr><th>人間による承認</th><td>{{ '必須' if flags.require_human_approval else '不要' }}</td></tr>
+    <tr><th>自動公開</th><td>{{ 'ON' if flags.auto_publish_enabled else 'OFF' }}</td></tr>
+    <tr><th>環境</th><td>{{ env }}</td></tr>
+  </table>
+</section>
+<section class="card"><h2>機能一覧</h2>
+  <table class="small">{% for name, status, note in features %}<tr><td>{{ name }}</td>
+    <td><span class="badge {{ 'ok' if status == 'available' else 'warn' if status == 'disabled' else 'muted' }}">{{ {'available': '利用可能', 'disabled': '無効', 'unsupported': '未対応'}[status] }}</span></td><td class="muted">{{ note }}</td></tr>{% endfor %}</table>
+</section>
+<section class="card"><h2>上限設定</h2>
+  <table class="kv">{% for k, v in limits.items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2>APIキー（値は表示しません）</h2>
+  <table class="kv">{% for k, v in keys.items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+  {% for k, v in models.items() %}<tr><th>モデル {{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table></section>
+<section class="card"><h2>監査ログ</h2>
+  <ul class="list small">{% for a in audits %}<li>{{ a.created_at|jst }} {{ a.actor }} {{ a.action }} {{ a.target }}</li>{% else %}<li class="muted">なし</li>{% endfor %}</ul></section>
+<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn">ログアウト</button></form>
+{% endblock %}

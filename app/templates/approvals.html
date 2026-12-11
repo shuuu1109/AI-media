@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>公開承認</h1>
+<p class="small muted">人間による承認が必須です。Mockデータを含む企画、品質チェック不合格の企画は承認できません。</p>
+{% for p in projects %}
+<section class="card">
+  <div class="row between"><h2><a href="/projects/{{ p.id }}">{{ p.title }}</a></h2><span class="badge s-{{ p.status }}">{{ p.status_label }}</span></div>
+  {% if p.contains_mock %}<p class="badge warn">DEMO（公開不可）</p>{% endif %}
+  {% if blockers[p.id] %}
+    <ul class="small err-text">{% for b in blockers[p.id] %}<li>{{ b }}</li>{% endfor %}</ul>
+  {% else %}
+  <form method="post" action="/approvals/{{ p.id }}/approve" class="stack" data-confirm="承認してアップロード（非公開/予約）を開始しますか？">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>公開予約日時（日本時間・空欄なら非公開でアップロード）<input type="datetime-local" name="publish_at"></label>
+    <label class="check"><input type="checkbox" name="ai_disclosure_confirmed"> AI生成・合成コンテンツの開示設定を確認しました</label>
+    <label>コメント<input name="comment" maxlength="2000"></label>
+    <button class="btn primary">承認</button>
+  </form>
+  {% endif %}
+  <form method="post" action="/approvals/{{ p.id }}/reject" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input name="comment" placeholder="差し戻し理由" maxlength="2000"><button class="btn">差し戻し</button>
+  </form>
+</section>
+{% else %}<p class="muted">承認待ち・保留中の企画はありません。</p>{% endfor %}
+<section class="card"><h2>承認履歴</h2>
+  <ul class="list small">{% for a in history %}<li>{{ a.created_at|jst }} project#{{ a.project_id }} <span class="badge">{{ a.action }}</span> {{ a.actor }} {{ a.comment }}</li>{% else %}<li class="muted">なし</li>{% endfor %}</ul>
+</section>
+{% endblock %}

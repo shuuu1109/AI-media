@@ -1,0 +1,40 @@
+# 無料・低コストの情報源。利用規約・robots.txt・レート制限を尊重する。
+# 有料記事やアクセス制限の回避は行わない。
+user_agent: "AI-MEDIA-STUDIO/0.1 (research bot; respects robots.txt)"
+request_timeout_seconds: 20
+min_interval_seconds: 1.0
+apis:
+  crossref:
+    enabled: true
+    base_url: https://api.crossref.org
+    rows: 10
+  openalex:
+    enabled: true
+    base_url: https://api.openalex.org
+    per_page: 10
+  wikimedia_commons:
+    enabled: true
+    base_url: https://commons.wikimedia.org/w/api.php
+    limit: 10
+rss:
+  archaeology: []
+  corporate: []
+  mythology: []
+  historical_mystery: []
+trusted_domains:
+  - unesco.org
+  - nature.com
+  - science.org
+  - pnas.org
+  - cambridge.org
+  - britishmuseum.org
+  - metmuseum.org
+  - smithsonianmag.com
+  - si.edu
+  - doi.org
+  - openalex.org
+  - crossref.org
+  - bunka.go.jp
+  - kunaicho.go.jp
+  - ndl.go.jp
+blocked_domains: []

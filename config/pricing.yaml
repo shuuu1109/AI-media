@@ -1,0 +1,20 @@
+# 公式の料金ページで確認した単価のみ登録すること。未確認の価格は登録しない。
+# 登録例（値はダミーではなく、必ず公式資料で確認してから記入する）:
+# models:
+#   "anthropic:<model-id>":
+#     input_per_million_usd: "<確認した値>"
+#     output_per_million_usd: "<確認した値>"
+#     verified_at: "2026-12-01"
+#     source_url: "<公式料金ページURL>"
+currency: USD
+usd_jpy_rate: 150
+last_verified_at: null
+models: {}
+# 画像生成など、トークン以外で課金されるもの（1回あたりUSD）
+unit_prices: {}
+policy:
+  unknown_price: deny
+  require_verified_at: true
+  include_reasoning_tokens: true
+  include_tool_cost: true
+  include_retry_cost: true

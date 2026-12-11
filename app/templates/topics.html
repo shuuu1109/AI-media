@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>企画候補</h1>
+<div class="row wrap">
+  <a class="chip {{ 'active' if not selected }}" href="/topics">すべて</a>
+  {% for ch in channels %}<a class="chip {{ 'active' if selected == ch.id }}" href="/topics?channel={{ ch.id }}">{{ ch.name_ja }}</a>{% endfor %}
+</div>
+{% for t in topics %}
+<section class="card">
+  <div class="row between"><h2>{{ t.title }}</h2><div class="score">{{ t.score_total|round(1) }}<small>/100</small></div></div>
+  <div class="row wrap small">
+    <span class="badge">{{ t.channel_id }}</span><span class="badge">{{ t.source_kind }}</span>
+    <span class="badge s-{{ t.status }}">{{ t.status }}</span>
+    {% if t.contains_mock %}<span class="badge warn">DEMO</span>{% endif %}
+    {% if t.similarity >= 0.5 %}<span class="badge warn">既存企画との類似度 {{ (t.similarity * 100)|round|int }}%</span>{% endif %}
+  </div>
+  {% if t.summary %}<p class="small muted">{{ t.summary[:240] }}</p>{% endif %}
+  <details><summary class="small">評価内訳</summary>
+    <table class="kv small">{% for k, v in t.score_breakdown.items() %}<tr><th>{{ labels.get(k, k) }}</th><td>{{ v }}</td></tr>{% endfor %}</table>
+  </details>
+  {% if t.status == 'new' %}
+  <div class="row">
+    <form method="post" action="/topics/{{ t.id }}/project" data-confirm="この企画の制作を開始しますか？（月間企画数を1消費します）">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn primary">制作開始</button></form>
+    <form method="post" action="/topics/{{ t.id }}/reject"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn">却下</button></form>
+  </div>
+  {% endif %}
+</section>
+{% else %}<p class="muted">候補がありません。<a href="/channels">チャンネル</a>からネタ収集を実行してください。</p>{% endfor %}
+
+<section class="card">
+  <h2>企画を手動追加</h2>
+  <form method="post" action="/topics" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>チャンネル<select name="channel_id">{% for ch in channels %}<option value="{{ ch.id }}">{{ ch.name_ja }}</option>{% endfor %}</select></label>
+    <label>タイトル<input name="title" required maxlength="300"></label>
+    <label>概要<textarea name="summary" rows="3" maxlength="4000"></textarea></label>
+    <label>キーワード（カンマ区切り・英語推奨）<input name="keywords"></label>
+    <button class="btn primary">追加</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>競合チャンネル調査</h2>
+  <p class="small muted">公開データ（登録者数・動画数・再生数・投稿日・動画時間）のみ。他チャンネルの収益・維持率・CTRは取得できないため表示しません。</p>
+  <form method="post" action="/topics/competitors" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>対象チャンネル<select name="channel_id">{% for ch in channels %}<option value="{{ ch.id }}">{{ ch.name_ja }}</option>{% endfor %}</select></label>
+    <label>競合のYouTubeチャンネルID<input name="youtube_channel_id" placeholder="UC..." required></label>
+    <button class="btn">調査ジョブ登録</button>
+  </form>
+  {% if competitors %}
+  <div class="table-wrap"><table class="small">
+    <tr><th>チャンネル</th><th>登録者</th><th>動画数</th><th>投稿/月</th><th>人気テーマ</th><th>演出傾向</th></tr>
+    {% for c in competitors %}<tr><td>{{ c.title }}{% if c.contains_mock %} <span class="badge warn">DEMO</span>{% endif %}</td>
+      <td>{{ '{:,}'.format(c.subscriber_count) if c.subscriber_count is not none else '非公開' }}</td>
+      <td>{{ c.video_count or '-' }}</td><td>{{ c.uploads_per_month or '-' }}</td>
+      <td>{{ c.popular_themes[:5]|join(', ') }}</td><td>{{ c.style_trends|join(', ') }}</td></tr>{% endfor %}
+  </table></div>
+  <h3>伸びている動画（チャンネル中央値比）</h3>
+  <ul class="list small">{% for v in top_videos %}<li>{{ v.title }} — ×{{ v.relative_growth or '-' }} / {{ '{:,}'.format(v.view_count) if v.view_count else '-' }}回</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endblock %}

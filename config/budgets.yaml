@@ -1,0 +1,28 @@
+currency: JPY
+monthly_limit: 10000
+infrastructure_reserve: 2000
+daily_limit: 1500
+project_limit: 650
+safety_multiplier: 1.20
+project_limits:
+  input_tokens: 100000
+  output_tokens: 20000
+  llm_calls: 10
+  ai_images: 12
+  ai_video_seconds: 0
+category_limits:
+  text_ai: 100
+  search_api: 50
+  image_generation: 250
+  video_generation: 0
+  narration: 200
+  other: 50
+on_limit:
+  stop_new_paid_requests: true
+  allow_free_operations: true
+  notify_operator: true
+  require_manual_override: true
+unknown_price_policy: deny
+retry:
+  max_attempts: 2
+  require_budget_recheck: true

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>ダッシュボード</h1>
+<div class="grid stats">
+  <div class="stat"><div class="label">今月の変動費</div><div class="value">{{ budget.monthly_spent|yen }}</div>
+    <div class="sub">上限 {{ budget.variable_limit|yen }} / 予約中 {{ budget.monthly_reserved|yen }}</div>
+    <progress max="{{ budget.variable_limit }}" value="{{ budget.monthly_spent + budget.monthly_reserved }}"></progress></div>
+  <div class="stat"><div class="label">本日</div><div class="value">{{ budget.daily_spent|yen }}</div>
+    <div class="sub">上限 {{ budget.daily_limit|yen }}</div></div>
+  <div class="stat"><div class="label">承認待ち</div><div class="value">{{ project_counts.get('awaiting_approval', 0) }}</div>
+    <div class="sub"><a href="/approvals">承認画面へ</a></div></div>
+  <div class="stat"><div class="label">ジョブ</div><div class="value">{{ job_counts.get('running', 0) }}<small> 実行中</small></div>
+    <div class="sub">待機 {{ job_counts.get('queued', 0) }} / 失敗 {{ job_counts.get('failed', 0) }} / 停止 {{ job_counts.get('blocked', 0) }}</div></div>
+  <div class="stat"><div class="label">キャッシュ</div><div class="value">{{ cache.hits }}<small> ヒット</small></div>
+    <div class="sub">回避したAPI呼び出し {{ cache.avoided_api_calls }} / 推定節約 {{ cache.estimated_saved_jpy|yen }}（推定値・請求額ではありません）</div></div>
+  <div class="stat"><div class="label">今月の企画</div><div class="value">{{ month_projects }}</div>
+    <div class="sub">上限 {{ max_projects }} 企画/月</div></div>
+</div>
+{% if budget.reconciliation_required %}
+<div class="flash err">照合待ちの請求 {{ budget.reconciliation_required }} 件（<a href="/budget">確認</a>）</div>
+{% endif %}
+
+<section class="card">
+  <h2>最近の企画</h2>
+  <ul class="list">
+  {% for p in projects %}
+    <li><a href="/projects/{{ p.id }}">{{ p.title }}</a>
+      <span class="badge s-{{ p.status }}">{{ p.status_label }}</span>
+      {% if p.contains_mock %}<span class="badge warn">DEMO</span>{% endif %}</li>
+  {% else %}<li class="muted">まだ企画はありません。<a href="/topics">企画候補</a>から開始します。</li>{% endfor %}
+  </ul>
+</section>
+
+{% if failed_jobs %}
+<section class="card">
+  <h2>エラー・停止中のジョブ</h2>
+  <ul class="list">{% for j in failed_jobs %}
+    <li><a href="/jobs">#{{ j.id }} {{ j.job_type }}</a> <span class="badge danger">{{ j.status }}</span>
+      <div class="muted small">{{ (j.error or '')[:160] }}</div></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="row between"><h2>通知</h2>
+    <form method="post" action="/notifications/read"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small">既読</button></form></div>
+  <ul class="list">{% for n in notes %}
+    <li class="{{ 'muted' if n.read }}"><span class="badge {{ n.level }}">{{ n.level }}</span> {{ n.title }}
+      <div class="muted small">{{ n.created_at|jst }} {{ n.message[:140] }}</div></li>
+  {% else %}<li class="muted">通知はありません</li>{% endfor %}</ul>
+</section>
+<p class="muted small">ページは60秒ごとに自動更新されます。</p>
+<span data-autorefresh="60"></span>
+{% endblock %}

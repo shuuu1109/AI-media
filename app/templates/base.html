@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#14161e">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">AI MEDIA STUDIO</a>
+  <div class="flags">
+    {% if flags.emergency_stop %}<span class="pill danger">緊急停止中</span>{% endif %}
+    {% if flags.mock_mode %}<span class="pill warn">MOCK</span>{% endif %}
+    <span class="pill {{ 'ok' if flags.paid_api_enabled else 'muted' }}">有料API {{ 'ON' if flags.paid_api_enabled else 'OFF' }}</span>
+  </div>
+</header>
+<main class="container">
+  {% if request.query_params.get('msg') %}<div class="flash ok">{{ request.query_params.get('msg') }}</div>{% endif %}
+  {% if request.query_params.get('err') %}<div class="flash err">{{ request.query_params.get('err') }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% if user %}
+<nav class="tabbar">
+  <a href="/" class="{{ 'active' if nav == '/' }}"><span>🏠</span>ホーム</a>
+  <a href="/topics" class="{{ 'active' if nav.startswith('/topics') }}"><span>💡</span>企画</a>
+  <a href="/projects" class="{{ 'active' if nav.startswith('/projects') }}"><span>🎬</span>制作</a>
+  <a href="/approvals" class="{{ 'active' if nav.startswith('/approvals') }}"><span>✅</span>承認</a>
+  <a href="/budget" class="{{ 'active' if nav.startswith('/budget') }}"><span>💴</span>予算</a>
+  <a href="/settings" class="{{ 'active' if nav.startswith('/settings') or nav.startswith('/channels') or nav.startswith('/jobs') or nav.startswith('/publishing') or nav.startswith('/analytics') }}"><span>⚙️</span>その他</a>
+</nav>
+{% endif %}
+</body>
+</html>

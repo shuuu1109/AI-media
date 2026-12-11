@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>ナレーション音声</h1>
+{% if request.query_params.get('preview') %}<section class="card"><h2>試聴</h2><audio controls src="/voices/preview/{{ request.query_params.get('preview') }}"></audio></section>{% endif %}
+{% for lang, vs in current.items() %}
+<section class="card"><h2>{{ '日本語' if lang == 'ja' else '英語' }}</h2>
+  <form method="post" action="/voices/{{ lang }}" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>音声（エンジン / ボイス）<select name="voice_pick" data-voice-pick>
+      {% for v in voices if v.language == lang %}<option value="{{ v.engine }}|{{ v.voice }}" {{ 'selected' if v.engine == vs.engine and v.voice == vs.voice }}>{{ v.engine_label }} — {{ v.label }}</option>{% endfor %}</select></label>
+    <input type="hidden" name="engine" value="{{ vs.engine }}"><input type="hidden" name="voice" value="{{ vs.voice }}">
+    <div class="row wrap">
+      <label>速度<input name="speed" type="number" step="0.05" min="0.5" max="2" value="{{ vs.speed }}"></label>
+      <label>音量<input name="volume" type="number" step="0.05" min="0.1" max="2" value="{{ vs.volume }}"></label>
+      <label>ピッチ(半音)<input name="pitch" type="number" step="0.5" min="-6" max="6" value="{{ vs.pitch }}"></label>
+      <label>文間ポーズ(秒)<input name="pause" type="number" step="0.05" min="0" max="2" value="{{ vs.pause }}"></label>
+    </div>
+    <button class="btn">保存</button>
+  </form>
+  <form method="post" action="/voices/{{ lang }}/preview" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>試聴テキスト<input name="text" value="{{ 'LiDARが、熱帯雨林に隠れたマヤの都市を明らかにしました。' if lang == 'ja' else 'LiDAR revealed a Maya city hidden beneath the rainforest.' }}"></label>
+    <button class="btn small">試聴を生成</button>
+  </form>
+</section>
+{% endfor %}
+<section class="card"><h2>利用規約・クレジット（エンジン／モデル／キャラクター別）</h2>
+  <p class="small muted">「無料」でも商用利用できるとは限りません。公式ページで最新の規約を確認してから記録してください。未確認の音声を使った動画は品質チェックで不合格になります。</p>
+  <ul class="list small">{% for v in voices %}
+    <li><strong>{{ v.engine_label }} / {{ v.label }}</strong> <span class="badge">{{ v.language }}</span>
+      {% if v.confirmed %}<span class="badge ok">確認済み {{ v.confirmed_by }} {{ v.confirmed_at }}</span>{% else %}<span class="badge warn">未確認</span>{% endif %}
+      {% if v.paid %}<span class="badge danger">有料（予算管理対象）</span>{% else %}<span class="badge">無料（ローカル）</span>{% endif %}
+      <div class="muted">エンジン: {{ v.engine_note }}<br>モデル: {{ v.model_license }} / 商用: {{ v.commercial_use }}<br>必要クレジット: {{ v.credit or '（要確認）' }}<br>
+        {% if v.terms_url %}規約: <a href="{{ v.terms_url }}" target="_blank" rel="noopener noreferrer">{{ v.terms_url }}</a>{% endif %} {% if v.official_url %}公式: <a href="{{ v.official_url }}" target="_blank" rel="noopener noreferrer">{{ v.official_url }}</a>{% endif %}</div>
+      <form method="post" action="/voices/terms" class="row wrap" data-confirm="この音声の利用規約を確認済みとして記録しますか？">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="engine" value="{{ v.engine }}"><input type="hidden" name="voice" value="{{ v.voice }}">
+        {% if v.confirmed %}<input type="hidden" name="action" value="revoke"><button class="btn small">確認記録を取り消す</button>
+        {% else %}<label class="row"><input type="checkbox" name="commercial_ok"> 収益化動画での商用利用可と確認した</label><input name="note" placeholder="確認したページ・日付など"><button class="btn small">確認済みにする</button>{% endif %}
+      </form></li>{% endfor %}</ul></section>
+{% endblock %}

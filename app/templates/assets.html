@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>素材</h1>
+{% if project %}<p><a href="/projects/{{ project.id }}">← {{ project.title }}</a></p>{% endif %}
+<section class="card">
+  <h2>アップロード</h2>
+  <p class="small muted">優先順位: 実写写真 → パブリックドメイン → ライセンス済み映像 → 自作地図/年表/グラフ → プログラム生成 → AI静止画 → AI動画（無効）。外部AIで作った画像は必ず「AI静止画」を選んでください（「AI再現イメージ」の表示が自動で入ります）。JPEG/PNG/WebP・20MBまで。</p>
+  <form method="post" action="/assets/upload" enctype="multipart/form-data" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if project %}<input type="hidden" name="project_id" value="{{ project.id }}">{% endif %}
+    <label>画像<input type="file" name="file" accept="image/jpeg,image/png,image/webp" required></label>
+    <label>種類<select name="category">{% for k, v in categories.items() %}{% if k not in ('ai_video', 'licensed_footage', 'programmatic') %}<option value="{{ k }}">{{ v }}</option>{% endif %}{% endfor %}</select></label>
+    <label>タイトル・説明<input name="title"></label>
+    <label>ライセンス（例: CC BY 4.0 / Public domain / CC0）<input name="license_name"></label>
+    <label>ライセンスURL<input name="license_url" type="url"></label>
+    <label>入手元URL<input name="source_url" type="url"></label>
+    <label>作者<input name="creator"></label>
+    <label>（AI画像のみ）生成ツール名<input name="ai_tool"></label>
+    <label class="row"><input type="checkbox" name="ai_terms_confirmed"> （AI画像のみ）生成ツールの規約で商用利用可能と確認した</label>
+    {% if scenes %}<label>シーンに割り当て<select name="scene_id"><option value="">割り当てない</option>{% for s in scenes %}<option value="{{ s.scene_id }}">{{ s.scene_id }} {{ s.get('caption', '') }}</option>{% endfor %}</select></label>{% endif %}
+    <button class="btn primary">登録</button>
+  </form>
+</section>
+<section class="card"><h2>素材一覧（優先順）</h2>
+  <ul class="list small">{% for a in assets %}
+    <li class="row wrap"><a href="/assets/{{ a.asset_id }}/file" target="_blank" rel="noopener"><img class="thumb" src="/assets/{{ a.asset_id }}/file" alt="" loading="lazy"></a>
+      <div><strong>{{ a.asset_id }}</strong> <span class="badge">{{ categories.get(a.category, a.category) }}</span>
+        <span class="badge {{ 'ok' if a.publication_allowed else 'danger' }}">{{ a.license or '不明' }}</span>
+        {% if a.ai_generated %}<span class="badge warn">AI生成 {{ a.label }}</span>{% endif %}
+        <div class="muted">{{ a.original_title or '' }} / {{ a.license_notes }}</div>
+        {% if project and scenes %}<form method="post" action="/projects/{{ project.id }}/assets/assign" class="row">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="asset_id" value="{{ a.asset_id }}">
+          <select name="scene_id">{% for s in scenes %}<option value="{{ s.scene_id }}">{{ s.scene_id }}</option>{% endfor %}</select><button class="btn small">割り当て</button></form>{% endif %}
+      </div></li>
+  {% else %}<li class="muted">なし</li>{% endfor %}</ul></section>
+{% endblock %}

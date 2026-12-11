@@ -9,9 +9,8 @@ from app.dependencies import current_session, get_db, require_csrf
 from app.models import AuditLog, Notification
 from app.routers._common import back
 from app.security import SessionData
-from app.services import runtime_flags
+from app.services import emergency, runtime_flags
 from app.services.bootstrap import FEATURES
-from app.services.notification import notify
 from app.web import render
 
 router = APIRouter()
@@ -64,6 +63,7 @@ def settings_page(
 def set_flags(
     flag: str = Form(...),
     value: str = Form(...),
+    reason: str = Form(""),
     db: Session = Depends(get_db),
     user: SessionData = Depends(require_csrf),
 ):
@@ -73,10 +73,14 @@ def set_flags(
     on = value == "on"
     if flag == runtime_flags.PAID_API_ENABLED and on and not get_settings().paid_api_enabled:
         return back("/settings", ".env の PAID_API_ENABLED=true が必要です", error=True)
+    if flag == runtime_flags.EMERGENCY_STOP:
+        if on:
+            emergency.activate(db, user.username, reason)
+            return back("/emergency", "緊急停止を有効にしました")
+        emergency.deactivate(db, user.username)
+        return back("/emergency", "緊急停止を解除しました")
     runtime_flags.set_flag(db, flag, on, user.username)
     db.add(AuditLog(actor=user.username, action=f"flag:{flag}", target=flag, detail={"value": on}))
-    if flag == runtime_flags.EMERGENCY_STOP and on:
-        notify(db, "緊急停止が有効になりました", f"操作者: {user.username}", level="warning")
     return back("/settings", f"{flag} を {'ON' if on else 'OFF'} にしました")
 
 

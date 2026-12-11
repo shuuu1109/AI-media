@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>緊急停止</h1>
+<section class="card">
+  {% if flags.emergency_stop %}
+  <p><span class="badge danger">緊急停止中</span> 理由: {{ reason or '-' }}</p>
+  <form method="post" action="/settings/flags" data-confirm="緊急停止を解除しますか？保留中のジョブが再開されます。">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="flag" value="emergency_stop"><input type="hidden" name="value" value="off">
+    <button class="btn">解除する</button></form>
+  {% else %}
+  <form method="post" action="/settings/flags" class="stack" data-confirm="緊急停止しますか？">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="flag" value="emergency_stop"><input type="hidden" name="value" value="on">
+    <label>理由（記録されます）<input name="reason" required></label>
+    <button class="btn danger">緊急停止する</button></form>
+  {% endif %}
+  <ul class="small muted">
+    <li>停止するもの: 新規ジョブ、有料API呼び出し、自動アップロード、スケジューラー。実行中のジョブ（現在 {{ running }} 件）には停止要求を送ります（レンダリングはクリップ単位で中断）。</li>
+    <li>外部APIで既に発生した料金は取り消せません。</li>
+    <li><strong>YouTube側に登録済みの公開予約は、この停止だけでは取り消されません。</strong>下の一覧から個別に取り消してください。</li>
+  </ul>
+</section>
+<section class="card"><h2>YouTube公開予約（{{ scheduled|length }}件）</h2>
+  <ul class="list small">{% for u in scheduled %}<li>{{ u.title }} <span class="badge">{{ u.language }}/{{ u.kind }}</span> {{ u.publish_at|jst }} <span class="muted">{{ u.youtube_video_id }}</span>
+    <form method="post" action="/emergency/uploads/{{ u.id }}/cancel" class="inline" data-confirm="YouTube上の公開予約を取り消します（動画は非公開のまま残ります）。よろしいですか？">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn small danger">予約取消</button></form></li>
+  {% else %}<li class="muted">公開予約はありません</li>{% endfor %}</ul></section>
+<section class="card"><h2>操作履歴</h2>
+  <ul class="list small">{% for a in audits %}<li>{{ a.created_at|jst }} {{ a.actor }} {{ a.action }} {{ a.detail.get('reason', '') }}</li>{% else %}<li class="muted">なし</li>{% endfor %}</ul></section>
+{% endblock %}

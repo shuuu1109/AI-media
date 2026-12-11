@@ -33,3 +33,26 @@
     }, seconds * 1000);
   }
 })();
+
+// Copy buttons: <button data-copy="element-id">
+(function () {
+  "use strict";
+  document.querySelectorAll("button[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var el = document.getElementById(btn.getAttribute("data-copy"));
+      if (!el) { return; }
+      var done = function () { btn.textContent = "コピーしました"; };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(el.value).then(done, function () { el.select(); document.execCommand("copy"); done(); });
+      } else { el.focus(); el.select(); document.execCommand("copy"); done(); }
+    });
+  });
+  // Voice picker writes engine|voice into the hidden fields of its form.
+  document.querySelectorAll("select[data-voice-pick]").forEach(function (sel) {
+    sel.addEventListener("change", function () {
+      var parts = sel.value.split("|");
+      sel.form.querySelector("input[name=engine]").value = parts[0];
+      sel.form.querySelector("input[name=voice]").value = parts[1];
+    });
+  });
+})();

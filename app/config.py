@@ -301,6 +301,9 @@ def build_settings() -> Settings:
         sources_yaml=load_yaml("sources.yaml"),
         styles_yaml=load_yaml("styles.yaml"),
     )
+    if s.is_production and s.mock_mode:
+        # demo/mock data must never exist on a production deployment
+        raise RuntimeError("APP_ENV=production では MOCK_MODE=false が必要です（ダミーデータ禁止）")
     for sub in ("database", "projects", "assets", "cache", "exports", "logs"):
         (s.data_dir / sub).mkdir(parents=True, exist_ok=True)
     return s

@@ -16,6 +16,7 @@
   <div class="flags">
     {% if flags.emergency_stop %}<span class="pill danger">緊急停止中</span>{% endif %}
     {% if flags.mock_mode %}<span class="pill warn">MOCK</span>{% endif %}
+    <a class="pill muted" href="/mode">{{ flags.production_mode }}</a>
     <span class="pill {{ 'ok' if flags.paid_api_enabled else 'muted' }}">有料API {{ 'ON' if flags.paid_api_enabled else 'OFF' }}</span>
   </div>
 </header>

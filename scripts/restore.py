@@ -32,32 +32,38 @@ def _safe_members(tar: tarfile.TarFile) -> list[tarfile.TarInfo]:
     return members
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("archive")
-    parser.add_argument("--with-config", action="store_true")
-    args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as tmp, tarfile.open(args.archive, "r:gz") as tar:
+def restore(archive: Path, with_config: bool = False) -> Path:
+    """Restore the database (and encrypted tokens) from a backup archive.
+    The current database is kept as *.before-restore. Stop web/worker/scheduler first."""
+    with tempfile.TemporaryDirectory() as tmp, tarfile.open(archive, "r:gz") as tar:
         tar.extractall(tmp, members=_safe_members(tar), filter="data")  # noqa: S202 - validated
         snapshot = Path(tmp) / "database" / "media_studio.db"
+        if not snapshot.exists():
+            raise SystemExit("archive has no database snapshot")
         conn = sqlite3.connect(snapshot)
         ok = conn.execute("PRAGMA integrity_check").fetchone()[0]
         conn.close()
         if ok != "ok":
-            print(f"integrity check failed: {ok}", file=sys.stderr)
-            return 1
+            raise SystemExit(f"integrity check failed: {ok}")
         target = db_path()
         if target.exists():
             shutil.copy2(target, target.with_suffix(".before-restore"))
         for suffix in ("-wal", "-shm"):
             Path(str(target) + suffix).unlink(missing_ok=True)
         shutil.copy2(snapshot, target)
-        token = Path(tmp) / "secrets" / "youtube_token.enc"
-        if token.exists():
-            dest = get_settings().path("secrets") / "youtube_token.enc"
-            shutil.copy2(token, dest)
-        if args.with_config and (Path(tmp) / "config").exists():
+        for token in (Path(tmp) / "secrets").glob("youtube_token*.enc"):
+            shutil.copy2(token, get_settings().path("secrets") / token.name)
+        if with_config and (Path(tmp) / "config").exists():
             shutil.copytree(Path(tmp) / "config", CONFIG_DIR, dirs_exist_ok=True)
+    return target
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("archive")
+    parser.add_argument("--with-config", action="store_true")
+    args = parser.parse_args()
+    target = restore(Path(args.archive), args.with_config)
     print(f"restored into {target}")
     return 0
 

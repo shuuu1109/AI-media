@@ -31,7 +31,7 @@ def db_path() -> Path:
 def backup(keep: int = 14) -> Path:
     s = get_settings()
     out_dir = s.path("exports", "backups")
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     target = out_dir / f"backup-{stamp}.tar.gz"
     with tempfile.TemporaryDirectory() as tmp:
         snapshot = Path(tmp) / "media_studio.db"
@@ -44,9 +44,8 @@ def backup(keep: int = 14) -> Path:
         with tarfile.open(target, "w:gz") as tar:
             tar.add(snapshot, arcname="database/media_studio.db")
             tar.add(CONFIG_DIR, arcname="config")
-            token = s.data_dir / "secrets" / "youtube_token.enc"
-            if token.exists():
-                tar.add(token, arcname="secrets/youtube_token.enc")
+            for token in sorted((s.data_dir / "secrets").glob("youtube_token*.enc")):
+                tar.add(token, arcname=f"secrets/{token.name}")  # encrypted at rest
     backups = sorted(out_dir.glob("backup-*.tar.gz"))
     for old in backups[:-keep]:
         old.unlink()

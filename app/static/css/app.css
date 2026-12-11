@@ -102,3 +102,7 @@ details summary { cursor: pointer; color: var(--accent); margin: 6px 0; }
 .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .68rem; color: var(--muted); }
 .tabbar a span { font-size: 1.25rem; line-height: 1.2; }
 .tabbar a.active { color: var(--accent); }
+textarea[readonly] { font-size: .8rem; }
+img.thumb { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.media { width: 100%; max-height: 70vh; border-radius: 10px; background: #000; }
+.media.vertical { max-width: 260px; }

@@ -201,6 +201,7 @@ def resume(
 def download(
     project_id: int,
     output_id: int,
+    inline: int = 0,
     db: Session = Depends(get_db),
     _user: SessionData = Depends(current_session),
 ):
@@ -211,4 +212,7 @@ def download(
     path = Path(out.path).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise HTTPException(404)
+    if inline:
+        # inline + HTTP Range (Starlette) so iPhone Safari can play/seek previews
+        return FileResponse(path)
     return FileResponse(path, filename=path.name)

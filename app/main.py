@@ -24,6 +24,7 @@ from app.routers import (
     projects,
     publishing,
     settings,
+    studio,
     topics,
 )
 from app.security import SECURITY_HEADERS
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
         publishing,
         analytics,
         settings,
+        studio,
     ):
         app.include_router(router.router)
     return app

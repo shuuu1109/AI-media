@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>制作モード</h1>
+<section class="card">
+  <p>現在: <span class="badge ok">{{ mode }}</span></p>
+  {% for m in modes %}
+  <form method="post" action="/mode" class="card" data-confirm="制作モードを {{ m }} に変更しますか？">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="mode" value="{{ m }}">
+    <div class="row between"><strong>{{ m }}</strong>
+      {% if m == mode %}<span class="badge ok">選択中</span>{% elif m == 'FULL_AUTO' and not full_auto_allowed %}<span class="badge muted">無効（.env で許可が必要）</span>{% else %}<button class="btn small">切り替え</button>{% endif %}</div>
+    <p class="small">{{ descriptions[m] }}</p>
+    <p class="small muted">有料API: {{ '可（予算内・.env許可時）' if rules[m].paid_api else '不可' }} / 自動台本: {{ '可' if rules[m].auto_script else '手動取り込み' }} / 自動制作: {{ '可' if rules[m].auto_production else '不可' }} / AI動画: 不可 / 人間の承認: 必須</p>
+  </form>
+  {% endfor %}
+  <p class="small muted">どのモードでも、事実確認・著作権・品質・予算・チャンネル設定のチェックは省略されません。</p>
+</section>
+<section class="card"><h2>自動制作（スケジューラーによる企画作成）</h2>
+  <p>現在: {{ 'ON' if flags.auto_production_enabled else 'OFF' }}</p>
+  <form method="post" action="/mode/auto-production" data-confirm="自動制作を切り替えますか？">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="value" value="{{ 'off' if auto_production == 'true' else 'on' }}">
+    <button class="btn">{{ '停止する' if auto_production == 'true' else '有効にする（FULL_AUTOのみ）' }}</button>
+  </form>
+</section>
+{% endblock %}

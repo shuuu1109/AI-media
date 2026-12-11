@@ -9,6 +9,9 @@ channels:
     youtube_channel_id: null
     brand_concept: ロマンを壊さないが、嘘はつかない。
     script_prompt: script_archaeology
+    # default publish slot suggested on the approval screen (Asia/Tokyo, 0=Mon)
+    publish_times: ["19:00"]
+    publish_weekdays: [1, 3, 5]
     languages:
       - ja
       - en
@@ -108,6 +111,9 @@ channels:
     youtube_channel_id: null
     brand_concept: 被害者への配慮と事実確認を最優先する。
     script_prompt: script_archaeology
+    # default publish slot suggested on the approval screen (Asia/Tokyo, 0=Mon)
+    publish_times: ["19:00"]
+    publish_weekdays: [1, 3, 5]
     languages:
       - ja
       - en

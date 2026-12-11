@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+
 from datetime import datetime, timedelta
 
 import pytest
@@ -30,7 +32,7 @@ class FakeYouTube:
     def my_channel(self):
         return {"id": self.channel_id}
 
-    def upload_video(self, path, resource):
+    def upload_video(self, path, resource, **kwargs):
         self.uploaded.append((path, resource))
         return f"vid{len(self.uploaded)}"
 
@@ -61,7 +63,7 @@ def _ready_project(s, tmp_path, *, mock=False):
                     kind=kind,
                     language=lang,
                     path=str(f),
-                    sha256=f"{kind}{lang}{p.id}".ljust(64, "0"),
+                    sha256=hashlib.sha256(f.read_bytes()).hexdigest(),
                 )
             )
     s.flush()

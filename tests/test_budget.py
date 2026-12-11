@@ -21,6 +21,7 @@ from app.services.budget_manager import (
     estimate_token_cost,
     round_up_yen,
 )
+from tests.conftest import set_production_mode
 
 PRICING = TokenPricing(Decimal("1"), Decimal("4"), Decimal("150"))
 
@@ -84,6 +85,7 @@ def test_category_limit():
 @pytest.fixture
 def paid(monkeypatch, settings):
     settings.paid_api_enabled = True
+    set_production_mode("LOW_COST_AUTO")  # paid APIs are never used in FREE_ASSISTED
     yield settings
 
 

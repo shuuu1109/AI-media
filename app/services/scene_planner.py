@@ -80,9 +80,34 @@ def plan_scenes(session: Session, project: Project) -> dict[str, Any]:
                     "weight": 1.0,
                 }
             )
+    timeline = [e for e in (project.script or {}).get("timeline", []) or [] if isinstance(e, dict)]
+    if len(timeline) >= 2 and len(sections) > 1:
+        # own timeline graphic in the second section (shared asset for JA and EN layout)
+        insert_at = next(
+            (i for i, s in enumerate(scenes) if s["section_id"] == sections[1]["id"]), len(scenes)
+        )
+        scenes.insert(
+            insert_at,
+            {
+                "scene_id": f"{sections[1]['id']}-timeline",
+                "section_id": sections[1]["id"],
+                "visual_type": "timeline",
+                "events": timeline[:7],
+                "effect": "static",
+                "weight": 1.5,
+            },
+        )
     for scene in scenes:
         scene["keywords"] = sorted(tokens(scene.get("search_query", "") or ""))[:8]
-    plan = {"scenes": scenes, "transition_seconds": transition, "style": project.style}
+    previous = project.scene_plan or {}
+    plan = {
+        "scenes": scenes,
+        "transition_seconds": transition,
+        "transition": style.get("transition", "crossfade"),
+        "style": project.style,
+        # manual scene->asset assignments survive re-planning
+        "manual_assets": dict(previous.get("manual_assets") or {}),
+    }
     project.scene_plan = plan
     return plan
 

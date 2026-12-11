@@ -27,10 +27,11 @@ from app.config import get_settings
 from app.database import session_scope
 from app.models import Channel, Job, Project, ProjectStatus, Topic
 from app.providers.base import ProviderError
-from app.services import job_manager, runtime_flags
+from app.services import job_manager, production_mode, runtime_flags
 from app.services.ai_gateway import AIOutputError, AIUnavailableError, ProjectLimitExceededError
 from app.services.analytics import fetch_for_uploads
 from app.services.asset_manager import collect_assets
+from app.services.asset_policy import AIImageLimitError
 from app.services.budget_manager import (
     BudgetExceededError,
     PaidAPIUnavailableError,
@@ -44,7 +45,7 @@ from app.services.narration import NarrationUnavailableError, generate_narration
 from app.services.notification import notify
 from app.services.publisher import PublishBlockedError, upload_project
 from app.services.quality_checker import run_quality_check
-from app.services.renderer import RenderError, render_long_video
+from app.services.renderer import RenderCancelledError, RenderError, render_long_video
 from app.services.research import collect_research
 from app.services.scene_planner import plan_scenes
 from app.services.script_generator import ScriptValidationError, generate_script
@@ -52,6 +53,7 @@ from app.services.shorts import make_shorts
 from app.services.subtitles import generate_subtitles
 from app.services.thumbnail import make_thumbnail
 from app.services.topic_scoring import suggest_style
+from app.services.youtube_quota import QuotaExceededError
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +94,8 @@ BLOCKING_ERRORS = (
     ScriptValidationError,
     LocalizationError,
     PermissionError,
+    QuotaExceededError,
+    AIImageLimitError,
 )
 RETRYABLE_ERRORS = (httpx.TransportError,)
 
@@ -151,16 +155,35 @@ def _stage_research(session: Session, project: Project, job: Job) -> dict[str, A
     return {"sources": len(sources)}
 
 
+def _await_input(project: Project, what: str) -> dict[str, Any]:
+    project.status = ProjectStatus.AWAITING_INPUT
+    project.error = (
+        f"{what}の手動取り込み待ちです（FREE_ASSISTEDモード）。"
+        "企画詳細の「サブスクAI用プロンプト」をコピーしてAIアプリで作成し、結果を取り込んでください。"
+    )
+    return {"awaiting_input": what, "halt": True}
+
+
 def _stage_script(session: Session, project: Project, job: Job) -> dict[str, Any]:
     if job.payload.get("manual"):
         return {"manual": True}
+    settings = get_settings()
+    if not settings.mock_mode and not production_mode.rule(session, "auto_script"):
+        if (project.script or {}).get("sections"):
+            return {"manual": True, "existing": True}
+        return _await_input(project, "日本語台本")
     script = generate_script(session, project)
     return {"sections": len(script["sections"]), "claims": len(script["claims"])}
 
 
 def _stage_localize(session: Session, project: Project, job: Job) -> dict[str, Any]:
-    if "en" not in get_settings().languages:
+    settings = get_settings()
+    if "en" not in settings.languages:
         return {"skipped": True}
+    if project.script_en and (project.script_en or {}).get("imported"):
+        return {"manual": True, "sections": len(project.script_en.get("sections", []))}
+    if not settings.mock_mode and not production_mode.rule(session, "auto_script"):
+        return _await_input(project, "英語台本")
     en = localize_to_english(session, project)
     return {"sections": len(en["sections"])}
 
@@ -201,7 +224,9 @@ def _stage_narrate(session: Session, project: Project, job: Job) -> dict[str, An
 def _stage_render(session: Session, project: Project, job: Job) -> dict[str, Any]:
     out = {}
     for lang in get_settings().languages:
-        video = render_long_video(session, project, lang)
+        video = render_long_video(
+            session, project, lang, should_stop=lambda: job_manager.stop_requested(job.id)
+        )
         make_thumbnail(session, project, lang)
         session.commit()
         out[lang] = video.duration_seconds
@@ -288,6 +313,16 @@ def execute_job(job: Job) -> dict[str, Any]:
 
 
 def handle_failure(job: Job, exc: Exception) -> None:
+    if isinstance(exc, RenderCancelledError):
+        job_manager.mark_cancelled(job.id, str(exc))
+        with session_scope() as session:
+            project = session.get(Project, job.project_id) if job.project_id else None
+            if project is not None:
+                project.status = ProjectStatus.ON_HOLD
+                project.error = (
+                    "停止要求によりレンダリングを中断しました（工程「render」から再開できます）"
+                )
+        return
     blocked = isinstance(exc, BLOCKING_ERRORS)
     retryable = isinstance(exc, RETRYABLE_ERRORS) or (
         isinstance(exc, ProviderError) and not exc.billing_unknown

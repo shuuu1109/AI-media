@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.database import immediate_session
+from app.database import immediate_session, session_scope
 from app.models import Job, JobStatus, utcnow
 from app.services import runtime_flags
 
@@ -159,12 +159,52 @@ def fail(job_id: int, error: str, *, retryable: bool, blocked: bool = False) -> 
 
 
 def cancel(session: Session, job_id: int) -> bool:
+    """Queued/blocked/failed jobs are cancelled at once. A running job gets a stop
+    request that the worker honours at its next checkpoint (e.g. between clips)."""
     job = session.get(Job, job_id)
-    if job is None or job.status not in {JobStatus.QUEUED, JobStatus.BLOCKED, JobStatus.FAILED}:
+    if job is None:
+        return False
+    if job.status == JobStatus.RUNNING:
+        job.payload = {**(job.payload or {}), "stop_requested": True}
+        return True
+    if job.status not in {JobStatus.QUEUED, JobStatus.BLOCKED, JobStatus.FAILED}:
         return False
     job.status = JobStatus.CANCELLED
     job.finished_at = utcnow()
     return True
+
+
+def stop_requested(job_id: int) -> bool:
+    with session_scope() as session:
+        if runtime_flags.emergency_stop_active(session):
+            return True
+        job = session.get(Job, job_id)
+        return job is None or bool((job.payload or {}).get("stop_requested"))
+
+
+def request_stop_all(session: Session) -> dict[str, int]:
+    """Emergency stop: running jobs get a stop request; queued jobs are kept but no worker
+    claims anything while the stop is active (they resume after the stop is lifted)."""
+    queued = running = 0
+    for job in session.execute(
+        select(Job).where(Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]))
+    ).scalars():
+        if job.status == JobStatus.QUEUED:
+            queued += 1
+        else:
+            job.payload = {**(job.payload or {}), "stop_requested": True}
+            running += 1
+    return {"held_queued": queued, "stop_requested_running": running}
+
+
+def mark_cancelled(job_id: int, reason: str) -> None:
+    with immediate_session() as session:
+        job = session.get(Job, job_id)
+        if job is None:
+            return
+        job.status = JobStatus.CANCELLED
+        job.error = reason[:4000]
+        job.finished_at = utcnow()
 
 
 def retry(session: Session, job_id: int) -> bool:

@@ -50,11 +50,12 @@ class ProjectStatus:
     PUBLISHED = "published"
     ON_HOLD = "on_hold"
     FAILED = "failed"
+    AWAITING_INPUT = "awaiting_input"
 
     ALL = [
         DRAFT, RESEARCHING, FACT_CHECKING, SCRIPTING, LOCALIZING, PLANNING,
         COLLECTING_ASSETS, NARRATING, RENDERING, QUALITY_CHECK, AWAITING_APPROVAL,
-        APPROVED, REJECTED, UPLOADING, SCHEDULED, PUBLISHED, ON_HOLD, FAILED,
+        APPROVED, REJECTED, UPLOADING, SCHEDULED, PUBLISHED, ON_HOLD, FAILED, AWAITING_INPUT,
     ]  # fmt: skip
 
     LABELS_JA = {
@@ -64,7 +65,7 @@ class ProjectStatus:
         RENDERING: "動画編集中", QUALITY_CHECK: "品質チェック中",
         AWAITING_APPROVAL: "承認待ち", APPROVED: "承認済み", REJECTED: "差し戻し",
         UPLOADING: "アップロード中", SCHEDULED: "公開予約済み", PUBLISHED: "アップロード済み",
-        ON_HOLD: "保留", FAILED: "エラー",
+        ON_HOLD: "保留", FAILED: "エラー", AWAITING_INPUT: "手動入力待ち",
     }  # fmt: skip
 
 
@@ -239,6 +240,12 @@ class Asset(Base):
     sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     local_path: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     ai_generated: Mapped[bool] = mapped_column(Boolean, default=False)
+    # real_photo / public_domain / licensed_footage / own_map / own_timeline / own_graph /
+    # programmatic / ai_still / ai_video  (see app.services.asset_policy.PRIORITY)
+    category: Mapped[str] = mapped_column(String(30), default="programmatic")
+    # on-screen label, e.g. "AI再現イメージ" (never shown for real photos)
+    label: Mapped[str] = mapped_column(String(100), default="")
+    uploaded_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     license_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     publication_allowed: Mapped[bool] = mapped_column(Boolean, default=False)
     license_notes: Mapped[str] = mapped_column(Text, default="")
@@ -332,6 +339,8 @@ class Approval(Base):
     action: Mapped[str] = mapped_column(String(20))  # approved / rejected / revoked
     actor: Mapped[str] = mapped_column(String(100))
     comment: Mapped[str] = mapped_column(Text, default="")
+    # sha256 of every output file at approval time: {"video:ja:": "...", ...}
+    file_hashes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -343,6 +352,10 @@ class Upload(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     language: Mapped[str] = mapped_column(String(5))
     kind: Mapped[str] = mapped_column(String(10), default="long")  # long / shorts
+    channel_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # resumable upload session (YouTube upload URI) and bytes confirmed by the server
+    session_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bytes_sent: Mapped[int] = mapped_column(Integer, default=0)
     youtube_video_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="pending")
     privacy_status: Mapped[str] = mapped_column(String(20), default="private")
@@ -405,6 +418,25 @@ class CompetitorVideo(Base):
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     relative_growth: Mapped[float | None] = mapped_column(Float, nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UsageEvent(Base):
+    """Non-monetary usage counters: TTS characters/seconds, AI images, YouTube quota units."""
+
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_kind_day", "kind", "day_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(30))  # tts_chars/tts_seconds/ai_image/yt_quota
+    engine: Mapped[str] = mapped_column(String(60), default="")  # engine / API operation
+    amount: Mapped[float] = mapped_column(Float, default=0.0)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    project_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    channel_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    day_key: Mapped[str] = mapped_column(String(10))
+    month_key: Mapped[str] = mapped_column(String(7))
+    meta: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class SystemSetting(Base):

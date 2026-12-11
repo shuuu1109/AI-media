@@ -16,7 +16,7 @@ from app.services import job_manager
 from app.services.ai_gateway import AIGateway, AIUnavailableError, ProjectLimitExceededError
 from app.services.budget_manager import UnknownPricingError
 from app.services.pipeline import MonthlyProjectLimitError, create_project, run_until_idle
-from tests.conftest import make_project, requires_ffmpeg
+from tests.conftest import make_project, requires_ffmpeg, set_production_mode
 
 
 @requires_ffmpeg
@@ -91,6 +91,7 @@ def test_disabled_channel_cannot_start_project():
 def paid_gemini(settings):
     settings.mock_mode = False
     settings.paid_api_enabled = True
+    set_production_mode("LOW_COST_AUTO")  # paid APIs are never used in FREE_ASSISTED
     settings.models_yaml["providers"]["gemini"] = {"enabled": True, "model": None}
     settings.models_yaml["tiers"] = {"economy": "gemini", "quality": "gemini"}
     settings.gemini_model = "test-model"

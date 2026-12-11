@@ -227,6 +227,76 @@ class BudgetService:
             return None
         return Decimal(str(limits[category]))
 
+    def channel_limit(self, channel_id: str) -> Decimal | None:
+        limits = self.settings.budgets_yaml.get("channel_limits", {}) or {}
+        if channel_id not in limits:
+            return None
+        return Decimal(str(limits[channel_id]))
+
+    def channel_usage(self, session: Session, channel_id: str) -> Decimal:
+        from app.models import Project
+
+        _, month_key = time_keys(self.settings)
+        ids = select(Project.id).where(Project.channel_id == channel_id)
+        in_channel = BudgetEntry.project_id.in_(ids)
+        month = BudgetEntry.month_key == month_key
+        spent = _sum(
+            session,
+            BudgetEntry.actual_jpy,
+            BudgetEntry.status == ReservationStatus.SETTLED,
+            month,
+            in_channel,
+        )
+        reserved = _sum(
+            session,
+            BudgetEntry.reserved_jpy,
+            BudgetEntry.status.in_(OPEN_STATUSES),
+            month,
+            in_channel,
+        )
+        return spent + reserved  # fmt: skip
+
+    def _check_channel_limit(
+        self, session: Session, project_id: int | None, amount: Decimal
+    ) -> None:
+        if project_id is None:
+            return
+        from app.models import Project
+
+        project = session.get(Project, project_id)
+        if project is None:
+            return
+        limit = self.channel_limit(project.channel_id)
+        if limit is not None and self.channel_usage(session, project.channel_id) + amount > limit:
+            raise BudgetExceededError("Channel budget would be exceeded")
+
+    def estimate_preview(
+        self,
+        session: Session,
+        *,
+        project_id: int | None,
+        category: str,
+        estimated_cost: Decimal | None,
+    ) -> dict[str, object]:
+        """What a paid call would cost and whether it would be allowed — shown to the operator
+        BEFORE running it. Never reserves or calls anything."""
+        manager = BudgetManager(
+            limits_from_settings(self.settings),
+            paid_api_enabled=runtime_flags.paid_api_enabled(session),
+            emergency_stop=runtime_flags.emergency_stop_active(session),
+            category_limit=self.category_limit(category),
+        )
+        try:
+            reserved = manager.validate_request(
+                estimated_cost, compute_usage(session, project_id, category)
+            )
+            self._check_channel_limit(session, project_id, reserved)
+            return {"allowed": True, "estimated_jpy": estimated_cost, "reserved_jpy": reserved,
+                    "reason": ""}  # fmt: skip
+        except (BudgetExceededError, UnknownPricingError, PaidAPIUnavailableError) as exc:
+            return {"allowed": False, "estimated_jpy": estimated_cost, "reserved_jpy": None,
+                    "reason": str(exc)}  # fmt: skip
+
     def reserve(
         self,
         *,
@@ -253,6 +323,7 @@ class BudgetService:
                 return Reservation(entry_id=None, reserved_jpy=Decimal("0"))
             usage = compute_usage(session, project_id, category)
             reserved = manager.validate_request(estimated_cost, usage)
+            self._check_channel_limit(session, project_id, reserved)
             day_key, month_key = time_keys(self.settings)
             entry = BudgetEntry(
                 project_id=project_id,

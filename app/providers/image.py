@@ -139,6 +139,93 @@ class ProgrammaticImageProvider:
         img.save(output, format="PNG", optimize=True)
         return output
 
+    def timeline(
+        self,
+        output: Path,
+        title: str,
+        events: list[dict[str, str]],
+        width: int = 1920,
+        height: int = 1080,
+        footer: str = "",
+    ) -> Path:
+        """Original timeline graphic (own work) from [{"year": ..., "label": ...}]."""
+        img = Image.new("RGB", (width, height), PALETTE["bg"])
+        draw = ImageDraw.Draw(img)
+        unit = min(width, height)
+        margin = int(unit * 0.08)
+        title_font = load_font(max(12, int(unit * 0.06)))
+        year_font = load_font(max(10, int(unit * 0.04)))
+        label_font = load_font(max(8, int(unit * 0.032)))
+        draw.text((margin, margin), title[:60], font=title_font, fill=PALETTE["text"])
+        events = events[:7]
+        axis_y = int(height * 0.55)
+        draw.line([margin, axis_y, width - margin, axis_y], fill=PALETTE["accent"], width=4)
+        n = max(1, len(events))
+        step = (width - 2 * margin) / n
+        label_chars = max(4, int(step / (unit * 0.032)) - 1)
+        for i, ev in enumerate(events):
+            x = int(margin + step * (i + 0.5))
+            r = max(4, unit // 90)
+            draw.ellipse([x - r, axis_y - r, x + r, axis_y + r], fill=PALETTE["accent"])
+            year = str(ev.get("year", ""))[:12]
+            yw = draw.textlength(year, font=year_font)
+            draw.text((x - yw / 2, axis_y - unit * 0.09), year, font=year_font, fill="white")
+            y = axis_y + unit * 0.04
+            for line in _wrap(str(ev.get("label", "")), label_chars)[:4]:
+                lw = draw.textlength(line, font=label_font)
+                draw.text((x - lw / 2, y), line, font=label_font, fill=PALETTE["muted"])
+                y += unit * 0.045
+        if footer:
+            small = load_font(max(8, int(unit * 0.03)))
+            draw.text((margin, height - margin), footer[:120], font=small, fill=PALETTE["muted"])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        img.save(output, format="PNG", optimize=True)
+        return output
+
+
+def stamp_label(src: Path, output: Path, label: str) -> Path:
+    """Burn a visible label (e.g. "AI再現イメージ") into the corner of an image so an AI
+    reconstruction can never be mistaken for a photograph of the real site."""
+    img = Image.open(src).convert("RGB")
+    draw = ImageDraw.Draw(img)
+    unit = min(img.size)
+    font = load_font(max(12, int(unit * 0.035)))
+    pad = int(unit * 0.015)
+    tw = draw.textlength(label, font=font)
+    box = [pad, pad, pad * 3 + tw, pad * 3 + int(unit * 0.035)]
+    draw.rectangle(box, fill=(0, 0, 0))
+    draw.text((pad * 2, pad * 1.6), label, font=font, fill=(255, 220, 120))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    img.save(output, format="PNG")
+    return output
+
+
+def font_supports(text: str, size: int = 40) -> bool:
+    """True if the loaded font renders every non-space character of ``text`` with a
+    real glyph (not the .notdef "tofu" box). Used by the subtitle font check."""
+    font = load_font(size)
+    if not isinstance(font, ImageFont.FreeTypeFont):
+        return all(ord(c) < 128 for c in text)
+    try:
+        tofu = font.getmask("\uffff").getbbox()
+        tofu_bytes = bytes(font.getmask("\uffff"))
+    except Exception:  # noqa: BLE001 - font backend differences
+        tofu, tofu_bytes = None, b""
+    for ch in {c for c in text if not c.isspace()}:
+        mask = font.getmask(ch)
+        if mask.getbbox() is None:
+            return False
+        if tofu is not None and mask.getbbox() == tofu and bytes(mask) == tofu_bytes:
+            return False
+    return True
+
+
+def active_font_path() -> str | None:
+    for candidate in FONT_CANDIDATES:
+        if Path(candidate).exists():
+            return candidate
+    return None
+
 
 class AIImageProvider:
     """OpenAI Images API (model from config/models.yaml: image_generation.model)."""
@@ -155,8 +242,12 @@ class AIImageProvider:
         assets = self.settings.section("assets")
         return bool(assets.get("ai_image_enabled")) and bool(self.model)
 
-    def estimate_cost(self) -> Decimal | None:
-        return unit_price_jpy(f"openai_image:{self.model}", self.settings)
+    def estimate_cost(self, size: str = "1536x1024") -> Decimal | None:
+        """Per-resolution price first (``openai_image:<model>:<size>``), then a flat price.
+        None (= unknown) blocks generation."""
+        return unit_price_jpy(f"openai_image:{self.model}:{size}", self.settings) or unit_price_jpy(
+            f"openai_image:{self.model}", self.settings
+        )
 
     def generate(self, prompt: str, output: Path, size: str = "1536x1024") -> Path:
         if not self.enabled():

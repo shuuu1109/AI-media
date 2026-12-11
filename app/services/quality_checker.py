@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -10,9 +11,18 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Project
+from app.providers.image import font_supports
 from app.services.ai_gateway import AIGateway, AIUnavailableError
 from app.services.asset_manager import project_assets
-from app.services.renderer import RenderError, probe, volume_stats
+from app.services.renderer import (
+    RenderError,
+    detect_intervals,
+    probe,
+    stream_durations,
+    volume_stats,
+)
+from app.services.subtitles import MAX_CHARS
+from app.services.voice_settings import terms_status
 
 PASS, WARN, FAIL = "pass", "warn", "fail"
 
@@ -32,6 +42,8 @@ def check_video_file(
     min_d: float,
     max_d: float,
     require_audio: bool = True,
+    deep: bool = True,
+    narration: bool = True,
 ) -> list[tuple[str, str]]:
     """Return a list of (status, message) problems for a rendered file."""
     problems: list[tuple[str, str]] = []
@@ -60,6 +72,78 @@ def check_video_file(
                 problems.append((FAIL, f"音声がほぼ無音です (mean {vol.get('mean_volume')} dB)"))
             if vol.get("max_volume", -999) > -0.1:
                 problems.append((WARN, f"ピークが高すぎます (max {vol.get('max_volume')} dB)"))
+            streams = stream_durations(path)
+            if "video" in streams and "audio" in streams:
+                gap = abs(streams["video"] - streams["audio"])
+                if gap > 0.5:
+                    problems.append((FAIL, f"映像と音声の長さが一致しません（差 {gap:.2f}秒）"))
+            if deep and narration and vol.get("mean_volume", -999) >= -50:
+                silences = detect_intervals(path, "silence", 4.0)
+                if silences:
+                    s0, e0 = silences[0]
+                    problems.append(
+                        (FAIL, f"4秒以上の無音が{len(silences)}箇所（最初: {s0:.1f}〜{e0:.1f}秒）")
+                    )
+    if deep:
+        blacks = detect_intervals(path, "black", 2.0)
+        if blacks:
+            s0, e0 = blacks[0]
+            problems.append(
+                (FAIL, f"2秒以上の黒画面が{len(blacks)}箇所（最初: {s0:.1f}〜{e0:.1f}秒）")
+            )
+    return problems
+
+
+_SRT_TIME = re.compile(r"(\d+):(\d+):(\d+),(\d+)\s*-->\s*(\d+):(\d+):(\d+),(\d+)")
+
+
+def _ts(h: str, m: str, s: str, ms: str) -> float:
+    return int(h) * 3600 + int(m) * 60 + int(s) + int(ms) / 1000
+
+
+def check_subtitles(
+    path: Path, language: str, source_text: str, video_duration: float | None
+) -> list[tuple[str, str]]:
+    """Cue overflow (text that would be cut off), timing beyond the video, English words
+    split across lines/cues, and glyph coverage of the subtitle/thumbnail font."""
+    if not path.exists():
+        return [(FAIL, "字幕ファイルがありません")]
+    text = path.read_text(encoding="utf-8")
+    problems: list[tuple[str, str]] = []
+    limit = int(MAX_CHARS.get(language, 40) * 1.25)
+    cues = [b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
+    lines_all: list[str] = []
+    overflow = 0
+    last_end = 0.0
+    for block in cues:
+        rows = block.splitlines()
+        m = _SRT_TIME.search(block)
+        if not m:
+            problems.append((FAIL, "字幕の時刻形式が不正です"))
+            break
+        start, end = _ts(*m.groups()[:4]), _ts(*m.groups()[4:])
+        if end <= start:
+            problems.append((FAIL, f"字幕の表示時間が不正です（{rows[0]}）"))
+        last_end = max(last_end, end)
+        body = [r for r in rows[2:] if r.strip()]
+        if len(body) > 2 or any(len(r) > limit for r in body):
+            overflow += 1
+        lines_all.extend(body)
+    if overflow:
+        problems.append((FAIL, f"画面からはみ出す可能性のある字幕が{overflow}件"))
+    if video_duration is not None and last_end > video_duration + 0.5:
+        problems.append((FAIL, f"字幕が動画の長さを超えています（{last_end:.1f}秒）"))
+    if language == "en":
+        words = set(re.findall(r"[A-Za-z][A-Za-z'’-]*", source_text))
+        for a, b in zip(lines_all, lines_all[1:], strict=False):
+            ma, mb = re.search(r"([A-Za-z]+)$", a), re.match(r"([A-Za-z]+)", b)
+            if ma and mb and (ma.group(1) + mb.group(1)) in words and ma.group(1) not in words:
+                problems.append(
+                    (FAIL, f"英単語が途中で改行されています: {ma.group(1)}|{mb.group(1)}")
+                )
+                break
+    if not font_supports("".join(lines_all)[:4000]):
+        problems.append((FAIL, "字幕/サムネイル用フォントで表示できない文字があります（豆腐文字）"))
     return problems
 
 
@@ -178,6 +262,7 @@ def run_quality_check(
                 min_d=float(s_cfg.get("min_duration_seconds", 20)),
                 max_d=float(s_cfg.get("max_duration_seconds", 60)),
                 require_audio=False,
+                narration=False,
             )
             status = FAIL if any(p[0] == FAIL for p in problems) else WARN if problems else PASS
             _check(
@@ -195,12 +280,35 @@ def run_quality_check(
             PASS if thumb and Path(thumb.path).exists() else FAIL,
         )
         subs = next((o for o in outputs if o.kind == "subtitle"), None)
-        _check(
-            checks,
-            f"subtitle_{lang}",
-            f"字幕 ({lang})",
-            PASS if subs and Path(subs.path).exists() else FAIL,
-        )
+        if subs is None:
+            _check(checks, f"subtitle_{lang}", f"字幕 ({lang})", FAIL, "未生成")
+        else:
+            script = project.script if lang == "ja" else project.script_en
+            problems = check_subtitles(
+                Path(subs.path),
+                lang,
+                str((script or {}).get("narration", "")),
+                video.duration_seconds if video else None,
+            )
+            _check(
+                checks,
+                f"subtitle_{lang}",
+                f"字幕 ({lang})",
+                FAIL if problems else PASS,
+                " / ".join(p[1] for p in problems),
+            )
+        narr = ((project.scene_plan or {}).get("narration") or {}).get(lang) or {}
+        engine = narr.get("engine")
+        if engine and engine != "silence":
+            st = terms_status(session, engine, str(narr.get("voice", "")))
+            _check(
+                checks,
+                f"voice_{lang}",
+                f"音声の利用規約 ({lang})",
+                PASS if st["confirmed"] else FAIL,
+                f"{st['engine_label']} / {st['label']}: "
+                + ("確認済み" if st["confirmed"] else "運営者による利用規約の確認が未完了です"),
+            )
         meta = (project.video_metadata or {}).get(lang) or {}
         title = str(meta.get("title", ""))
         _check(

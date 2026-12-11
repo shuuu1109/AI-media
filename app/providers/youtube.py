@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from datetime import UTC, datetime
@@ -42,9 +43,19 @@ class YouTubeAPIError(RuntimeError):
 
 
 class TokenStore:
-    def __init__(self, settings: Settings | None = None) -> None:
+    """Encrypted OAuth token. One file per channel (``youtube_token_<channel>.enc``); the
+    legacy single file ``youtube_token.enc`` is read only as a fallback. Whatever token is
+    used, uploads still verify that the authorised channel id matches channels.yaml."""
+
+    def __init__(self, settings: Settings | None = None, channel_id: str | None = None) -> None:
         self.settings = settings or get_settings()
-        self.path = self.settings.path("secrets") / "youtube_token.enc"
+        secrets_dir = self.settings.path("secrets")
+        self.legacy_path = secrets_dir / "youtube_token.enc"
+        if channel_id:
+            safe = re.sub(r"[^A-Za-z0-9_-]", "_", channel_id)[:64]
+            self.path = secrets_dir / f"youtube_token_{safe}.enc"
+        else:
+            self.path = self.legacy_path
 
     def _fernet(self) -> Fernet:
         key = self.settings.youtube_token_encryption_key
@@ -57,16 +68,22 @@ class TokenStore:
         self.path.write_bytes(data)
         self.path.chmod(0o600)
 
+    def _readable(self) -> Path | None:
+        if self.path.exists():
+            return self.path
+        return self.legacy_path if self.legacy_path.exists() else None
+
     def load(self) -> dict[str, Any] | None:
-        if not self.path.exists():
+        path = self._readable()
+        if path is None:
             return None
         try:
-            return json.loads(self._fernet().decrypt(self.path.read_bytes()))
+            return json.loads(self._fernet().decrypt(path.read_bytes()))
         except InvalidToken as exc:
             raise YouTubeNotConfiguredError("token file cannot be decrypted") from exc
 
     def exists(self) -> bool:
-        return self.path.exists()
+        return self._readable() is not None
 
 
 class YouTubeClient:
@@ -75,10 +92,12 @@ class YouTubeClient:
         settings: Settings | None = None,
         transport: httpx.BaseTransport | None = None,
         token_store: TokenStore | None = None,
+        channel_id: str | None = None,
     ) -> None:
         self.settings = settings or get_settings()
         self.transport = transport
-        self.tokens = token_store or TokenStore(self.settings)
+        self.channel_id = channel_id
+        self.tokens = token_store or TokenStore(self.settings, channel_id)
 
     # ---- OAuth -------------------------------------------------------------
     def configured(self) -> bool:
@@ -211,31 +230,109 @@ class YouTubeClient:
             "status": status,
         }
 
-    def upload_video(self, path: Path, resource: dict[str, Any]) -> str:
+    def start_upload(self, path: Path, resource: dict[str, Any]) -> str:
+        """Create a resumable upload session; returns the session URI (store it to resume)."""
         size = path.stat().st_size
         headers = self._headers() | {
             "content-type": "application/json; charset=UTF-8",
             "x-upload-content-type": "video/mp4",
             "x-upload-content-length": str(size),
         }
-        with self._client(timeout=600) as client:
+        with self._client(timeout=120) as client:
             init = client.post(
                 f"{UPLOAD_BASE}/videos",
                 params={"uploadType": "resumable", "part": "snippet,status"},
                 headers=headers,
                 json=resource,
             )
-            if init.status_code >= 400 or "location" not in init.headers:
-                raise YouTubeAPIError(f"upload init failed: HTTP {init.status_code}")
-            with path.open("rb") as fh:
-                resp = client.put(
-                    init.headers["location"],
-                    headers={"content-type": "video/mp4", "content-length": str(size)},
-                    content=fh.read(),
+        if init.status_code >= 400 or "location" not in init.headers:
+            raise YouTubeAPIError(f"upload init failed: HTTP {init.status_code}")
+        return str(init.headers["location"])
+
+    @staticmethod
+    def _next_offset(resp: httpx.Response) -> int:
+        rng = resp.headers.get("range")  # e.g. "bytes=0-1048575"
+        if not rng:
+            return 0
+        return int(rng.rsplit("-", 1)[-1]) + 1
+
+    def upload_video(
+        self,
+        path: Path,
+        resource: dict[str, Any],
+        *,
+        session_url: str | None = None,
+        on_session: Any = None,
+        on_progress: Any = None,
+        chunk_size: int = 8 * 1024 * 1024,
+    ) -> str:
+        """Chunked resumable upload. With ``session_url`` an interrupted upload continues
+        from the byte the server last confirmed instead of starting over."""
+        size = path.stat().st_size
+        chunk_size = max(256 * 1024, chunk_size - chunk_size % (256 * 1024))
+        offset = 0
+        with self._client(timeout=600) as client:
+            if session_url:
+                probe = client.put(
+                    session_url,
+                    headers={"content-length": "0", "content-range": f"bytes */{size}"},
                 )
+                if probe.status_code in (200, 201):
+                    return str(probe.json()["id"])
+                if probe.status_code == 308:
+                    offset = self._next_offset(probe)
+                else:  # expired/invalid session: start a new one
+                    session_url = None
+            if not session_url:
+                session_url = self.start_upload(path, resource)
+                if on_session:
+                    on_session(session_url)
+            with path.open("rb") as fh:
+                while True:
+                    fh.seek(offset)
+                    data = fh.read(chunk_size)
+                    end = offset + len(data) - 1
+                    resp = client.put(
+                        session_url,
+                        headers={
+                            "content-type": "video/mp4",
+                            "content-length": str(len(data)),
+                            "content-range": f"bytes {offset}-{end}/{size}",
+                        },
+                        content=data,
+                    )
+                    if resp.status_code in (200, 201):
+                        if on_progress:
+                            on_progress(size)
+                        return str(resp.json()["id"])
+                    if resp.status_code != 308:
+                        raise YouTubeAPIError(f"upload failed: HTTP {resp.status_code}")
+                    offset = self._next_offset(resp)
+                    if on_progress:
+                        on_progress(offset)
+
+    def cancel_schedule(self, video_id: str) -> dict[str, Any]:
+        """Remove a scheduled publish (publishAt) and keep the video private.
+        The current status is read first so other status fields are preserved.
+        NOTE: verified only against mocks; confirm on a real channel before relying on it."""
+        items = self.get("videos", {"part": "status", "id": video_id}).get("items", [])
+        if not items:
+            raise YouTubeAPIError(f"video {video_id} not found")
+        status = dict(items[0].get("status") or {})
+        status.pop("publishAt", None)
+        status["privacyStatus"] = "private"
+        for read_only in ("uploadStatus", "failureReason", "rejectionReason"):
+            status.pop(read_only, None)
+        with self._client() as client:
+            resp = client.put(
+                f"{API_BASE}/videos",
+                params={"part": "status"},
+                headers=self._headers() | {"content-type": "application/json"},
+                json={"id": video_id, "status": status},
+            )
         if resp.status_code >= 400:
-            raise YouTubeAPIError(f"upload failed: HTTP {resp.status_code}")
-        return str(resp.json()["id"])
+            raise YouTubeAPIError(f"cancel schedule failed: HTTP {resp.status_code}")
+        return dict(resp.json())
 
     def set_thumbnail(self, video_id: str, image: Path) -> None:
         with self._client() as client:

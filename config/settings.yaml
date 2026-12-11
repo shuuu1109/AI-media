@@ -27,6 +27,9 @@ video:
   audio_codec: aac
   crf: 21
   pixel_format: yuv420p
+  # Subtitles are uploaded to YouTube as caption tracks. Set true to also burn them
+  # into the picture (re-encodes the video once more).
+  burn_subtitles: false
 shorts:
   enabled: true
   min_duration_seconds: 20
@@ -55,6 +58,18 @@ publishing:
   require_channel_identity_check: true
   prevent_duplicate_upload: true
   default_category_id: "27"
+  # YouTube Data API quota. Unit costs: 要確認 — check Google's official quota
+  # calculator and set verified: true. Defaults are intentionally conservative.
+  quota:
+    verified: false
+    daily_limit: 10000
+    unit_costs:
+      videos.insert: 1600
+      captions.insert: 400
+      thumbnails.set: 50
+      videos.update: 50
+      videos.list: 1
+      channels.list: 1
 retention:
   keep_source_materials: true
   keep_final_videos: true

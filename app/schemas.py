@@ -26,7 +26,7 @@ class BudgetSummary(BaseModel):
 
 class StatusResponse(BaseModel):
     app: str
-    flags: dict[str, bool]
+    flags: dict[str, bool | str]
     budget: BudgetSummary
     jobs: dict[str, int]
     projects: dict[str, int]

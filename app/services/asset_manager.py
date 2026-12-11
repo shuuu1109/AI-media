@@ -162,8 +162,43 @@ def collect_assets(
     plan = dict(project.scene_plan or {})
     mapping: dict[str, dict[str, Any]] = {}
     used: set[str] = set()
+    manual = dict(plan.get("manual_assets") or {})
     for scene in plan.get("scenes", []):
         sid = scene["scene_id"]
+        if sid in manual:
+            # operator's choice wins; one asset shared by every language
+            mapping[sid] = {"shared": manual[sid]}
+            used.add(manual[sid])
+            continue
+        if scene["visual_type"] == "timeline":
+            per_lang = {}
+            for lang in languages:
+                title = "年表" if lang == "ja" else "Timeline"
+                path = painter.timeline(
+                    card_dir / f"{sid}-{lang}.png",
+                    title,
+                    [
+                        {
+                            "year": str(e.get("year", "")),
+                            "label": str(
+                                (e.get("label_en") if lang == "en" else None) or e.get("label", "")
+                            ),
+                        }
+                        for e in scene.get("events", [])
+                    ],
+                    width,
+                    height,
+                    footer=project.channel.name_ja if lang == "ja" else project.channel.name_en,
+                )
+                asset = register_asset(
+                    session,
+                    path,
+                    {"origin": "programmatic", "original_title": f"timeline {sid}"},
+                )
+                asset.category = "own_timeline"
+                per_lang[lang] = asset.asset_id
+            mapping[sid] = per_lang
+            continue
         if scene["visual_type"] == "photo":
             asset = find_library_asset(session, scene.get("keywords", []), used)
             if asset is None and not settings.mock_mode:

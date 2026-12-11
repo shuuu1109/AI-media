@@ -100,3 +100,11 @@ def make_project(
     session.add(project)
     session.flush()
     return project
+
+
+def set_production_mode(mode: str) -> None:
+    from app.database import session_scope
+    from app.services import production_mode
+
+    with session_scope() as session:
+        production_mode.set_mode(session, mode, "test")

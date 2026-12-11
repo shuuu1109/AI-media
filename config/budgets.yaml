@@ -17,6 +17,13 @@ category_limits:
   video_generation: 0
   narration: 200
   other: 50
+# Monthly limit per channel (JPY, settled + reserved). Channels not listed are
+# limited only by the global limits.
+channel_limits:
+  archaeology: 8000
+  corporate: 0
+  mythology: 0
+  historical_mystery: 0
 on_limit:
   stop_new_paid_requests: true
   allow_free_operations: true
